@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+pins=$(python3 scripts/neo_profile.py)
+eval "$pins"
+: "${JAVA_HOME:?Set JAVA_HOME to a JDK 25 installation}"
+fixture=${1:-demo}
+sources=(java/bridge/Bindings.java)
+case "$fixture" in
+  demo) sources+=(java/demo/BreakListener.java) ;;
+  bad) sources=(tests/bad/Bindings.java) ;;
+  throwing|claims) sources+=(tests/"$fixture"/BreakListener.java) ;;
+  neo|context|registry|chisel|pack)
+    mode=$fixture
+    args="libraries/net/neoforged/neoforge/$NEOFORGE/unix_args.txt"
+    cp=$(cd ".work/$NEO_DIR" && awk '/^-classpath$/{getline;print;exit}' "$args")
+    cp=${cp//libraries\//.work\/$NEO_DIR\/libraries\/}
+    fixture=$NEO_DIR
+    if [[ $mode == context || $mode == registry || $mode == chisel ]]; then
+        [[ $MINECRAFT == 26.1.2 ]] || exit 2
+        fixture=$NEO_DIR-$mode
+    fi
+    sources+=(-cp "$cp" java/neo/StateMap.java)
+    if [[ $mode == pack ]]; then
+        fixture=$NEO_DIR-pack
+        sources+=(tests/pack/BreakListener.java)
+    else
+        sources+=(java/neo/BreakListener.java java/neo/EventChecks.java)
+    fi ;;
+  *) echo "Usage: scripts/listener [demo|throwing|claims|bad|neo|context|registry|chisel|pack]" >&2; exit 2 ;;
+esac
+mkdir -p .work
+out=$(mktemp -d .work/classes-XXXXXX)
+trap 'rm -rf "$out"' EXIT
+"$JAVA_HOME/bin/javac" -proc:none --release "$JAVA_RELEASE" -d "$out" "${sources[@]}"
+if [[ ${mode:-} == context || ${mode:-} == registry || ${mode:-} == chisel ]]; then
+    libs=".work/$NEO_DIR/libraries/net/neoforged"
+    game="$libs/minecraft-server-patched/$NEOFORGE/minecraft-server-patched-$NEOFORGE.jar"
+    neo="$libs/neoforge/$NEOFORGE/neoforge-$NEOFORGE-universal.jar"
+    context_sources=(java/context/*.java)
+    context_jar=context
+    if [[ $mode == context && ${HORIZON_PACK_HOST:-} == 1 ]]; then
+        context_sources+=(tests/pack/PackBoards.java tests/pack/PackMixin.java tests/pack/PackStructure.java tests/pack/PackPlayer.java)
+        context_jar=pack-host
+        fixture=$NEO_DIR-pack-host
+    fi
+    "$JAVA_HOME/bin/javac" -proc:none --release "$JAVA_RELEASE" -cp "$cp:$game:$neo" -d "$out/context" "${context_sources[@]}"
+    "$JAVA_HOME/bin/jar" --create --date=2026-01-01T00:00:00Z --file "$out/context.jar" -C "$out/context" horizon -C java/context META-INF
+    mv "$out/context.jar" ".work/$NEO_DIR/$context_jar.jar"
+    rm -r "$out/context"
+    python3 -c 'import hashlib, json, sys
+pack = json.load(open("targets/ftb-evolution-2.json"))
+if sys.argv[2] == "chisel":
+    for key, pin in pack["block_probe"].items():
+        print(key + "=" + pin["sha256"])
+if sys.argv[2] == "registry":
+    print("auroral=" + pack["recipe_probe"]["sha256"])
+for key, pin in pack["claims"].items():
+    print(key + "=" + pin["sha256"])
+print("horizoncontext=" + hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' ".work/$NEO_DIR/$context_jar.jar" "$mode" > "$out/demo/context.properties"
+fi
+if [[ -n ${mode:-} ]]; then
+    printf 'minecraft=%s\nneoforge=%s\nneoform=%s\n' "$MINECRAFT" "$NEOFORGE" "${NEOFORM#*-}" > "$out/demo/horizon-neo.properties"
+    python3 -c 'import json
+with open(".work/resources/facts.json") as f:
+    for state in json.load(f)["states"]:
+        print(state[0], state[3], sep="\t")' > "$out/demo/horizon-states.txt"
+    if [[ $mode == chisel ]]; then
+        printf 'chisel:futura_matrix\tBlock{chisel:futura_matrix}\n' >> "$out/demo/horizon-states.txt"
+    fi
+fi
+"$JAVA_HOME/bin/jar" --create --file "$out.jar" -C "$out" .
+mv "$out.jar" ".work/$fixture.jar"
+echo "$PWD/.work/$fixture.jar"

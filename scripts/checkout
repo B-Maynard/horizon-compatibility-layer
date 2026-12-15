@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source versions.env
+mkdir -p .work
+if [[ ! -d .work/upstream ]]; then
+    git init -q .work/upstream
+fi
+if ! git -C .work/upstream rev-parse --verify HEAD >/dev/null 2>&1; then
+    git -C .work/upstream fetch --depth=1 https://github.com/horizon-rust/horizon.git "$HORIZON_REV"
+    git -C .work/upstream checkout --detach FETCH_HEAD
+fi
+if [[ ! -d .work/engine ]]; then
+    git -C .work/upstream worktree add --detach ../engine "$HORIZON_REV"
+fi
+for dir in .work/upstream .work/engine; do
+    [[ $(git -C "$dir" rev-parse HEAD) == "$HORIZON_REV" ]] || {
+        echo "$dir is not at the pinned revision" >&2; exit 1
+    }
+done
+git -C .work/upstream diff --quiet HEAD || {
+    echo 'The unmodified baseline has local changes' >&2; exit 1
+}
+patch="$PWD/patches/horizon.patch"
+git -C .work/upstream apply --check "$patch"
+if ! git -C .work/engine apply -R --check "$patch" 2>/dev/null; then
+    git -C .work/engine apply "$patch"
+fi
+git -C .work/engine diff --check

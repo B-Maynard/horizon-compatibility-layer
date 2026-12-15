@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Exercise one KubeJS-defined block using the release recipes and Horizon's content loader."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import socket
+import struct
+import tempfile
+import zipfile
+
+from pack_files import WORK
+from smoke import Server, configure, free_port, wait_ticks, work
+from mining import Miner, prepare_player
+from packets import bottom_state, packed_pos, varint
+from blaze import BLOCK, check, craft
+
+STATE = 35723  # one custom state appended to 26.3
+PINS = {
+    "block.js": "72292b41d46d4197d2b15b52a0d0019c2f7b71e3639e74fe95e0dbdfe7661a6d",
+    "blaze_block.json": "49d538047dbf38ee13b7a08b15fd9b473f85c0c8acda749b3430be949119412c",
+    "blaze_rod_from_blaze_block.json": "68824ad3297001a23f83ced6b61b11145ea0409040b44866e284b6e3844b0cad",
+}
+
+
+def install(game):
+    files = {}
+    for name, digest in PINS.items():
+        path = WORK / "overrides" / digest
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Run scripts/stage-pack --cache-only for {name}")
+        files[name] = path.read_bytes()
+    folder = game / "horizon-mods"
+    folder.mkdir()
+    with zipfile.ZipFile(folder / "ftb.hmod", "x", zipfile.ZIP_DEFLATED) as out:
+        out.writestr("horizon-mod.toml", '''id = "ftb"
+name = "Evolution block test"
+version = "1.12.0"
+description = "Blaze block only"
+side = "both"
+api = "0.2"
+capabilities = ["registries"]
+''')
+
+        def resource(path, data):
+            out.writestr(path + ".json", json.dumps(data))
+
+        # KubeJS BlockBuilder truncates 0.7 * 15 to 10. The pack registration
+        # test independently checks the runtime block, including tool and sound.
+        resource("data/ftb/horizon/block/blaze_block", {
+            "template": "minecraft:stone", "properties": {
+                "hardness": 2.0, "explosion_resistance": 6.0, "light": 10, "requires_tool": True}})
+        resource("data/minecraft/tags/block/mineable/pickaxe", {"values": [BLOCK]})
+        resource("data/c/tags/item/rods/blaze", {"values": ["minecraft:blaze_rod"]})
+        resource("data/ftb/loot_table/blocks/blaze_block", {"type": "minecraft:block", "pools": [
+            {"condition": {"type": "minecraft:survives_explosion"}, "rolls": 1,
+             "entries": [{"type": "minecraft:item", "name": BLOCK}]}]})
+        resource("assets/ftb/blockstates/blaze_block", {"variants": {"": {"model": "ftb:block/blaze_block"}}})
+        resource("assets/ftb/models/block/blaze_block", {
+            "parent": "minecraft:block/cube_all", "textures": {"all": "minecraft:block/gold_block"}})
+        resource("assets/ftb/items/blaze_block", {"model": {"type": "minecraft:model", "model": "ftb:block/blaze_block"}})
+        for name, data in files.items():
+            if name.endswith(".json"):
+                out.writestr("data/ftb/recipe/" + name, data)
+    (game / "horizon-mods.txt").write_text("mod.ftb:true\n")
+
+
+class BlockClient(Miner):
+    # Protocol 777 with exactly the package installed for this test.
+    horizon_mods = (("ftb", "1.12.0"),)
+
+    def place(self):
+        self.sequence += 1
+        self.send(66, struct.pack(">BQBfff??", 0, packed_pos(4, -61, 7), 1, .5, 1, .5, False, False)
+                  + varint(self.sequence))
+        self.until(lambda: self.ack >= self.sequence)
+        self.barrier(14)
+        assert self.blocks.get(packed_pos(4, -60, 7)) == STATE, self.blocks
+
+
+def play(server, port, restart):
+    with socket.create_connection(("127.0.0.1", port), timeout=45) as sock, sock.makefile("rb") as stream:
+        player = BlockClient(sock, stream)
+        prepare_player(player, server, port, (4, -60, 4))
+        if not restart:
+            craft(server)
+            server.console("item replace entity Miner weapon.mainhand from block 4 100 3 container.0")
+            server.console("item replace block 4 100 3 container.0 with air")
+            check(server, "if items entity Miner weapon.mainhand ftb:blaze_block", "held")
+            wait_ticks(server, 10)
+            player.place()
+            check(server, "if block 4 -60 7 ftb:blaze_block unless items entity Miner weapon.mainhand *", "placed")
+            craft(server, label="second")
+        else:
+            player.until(lambda: (0, 0) in player.chunks)
+            restored = bottom_state(player.chunks[(0, 0)], 4, -60, 7)
+            assert restored == STATE, restored
+            check(server, 'if block 4 -60 7 ftb:blaze_block if data block 4 100 3 '
+                  'Items[{id:"ftb:blaze_block",count:1}] unless data block 4 100 3 Items[1]', "restored")
+            check(server, "if items entity Miner weapon.mainhand diamond_pickaxe[damage=0]", "fresh-pick")
+            # Complete the teleport and drain inventory updates before mining.
+            wait_ticks(server, 20)
+            player.barrier(10)
+            player.blocks[packed_pos(4, -60, 7)] = restored
+            player.mine(server, 4, -60, 7, restored)
+            check(server, "if block 4 -60 7 air if items entity Miner weapon.mainhand diamond_pickaxe[damage=1]", "mined")
+            assert player.spawns.count(72) == 1, player.spawns
+            check(server, 'if block 4 -60 7 air if entity @e[type=item,nbt={Item:{id:"ftb:blaze_block"}}]', "drop")
+            craft(server, True)
+    server.wait_for("Miner left the game")
+
+
+def main():
+    root = Path(tempfile.mkdtemp(prefix="block-", dir=work))
+    print(root, flush=True)
+    game = root / "server"
+    game.mkdir()
+    port = free_port()
+    configure(game, port)
+    install(game)
+    os.environ.pop("HORIZON_JAVA_LISTENER", None)
+    command = [work / "engine-bin/horizon-engine", "--resources", work / "resources", "--dedicated", "--nogui"]
+    for phase in ("create", "restart"):
+        server = Server(command, game, phase)
+        try:
+            server.wait_for(r"Done \(", timeout=300)
+            server.console("forceload add 0 0 15 15")
+            wait_ticks(server, 60)
+            play(server, port, phase == "restart")
+            server.console("save-all flush")
+            server.wait_for("Saved the game", timeout=90)
+        finally:
+            server.stop()
+        if server.process.returncode:
+            raise RuntimeError(server.log_path)
+        print(phase, "passed", flush=True)
+
+
+if __name__ == "__main__":
+    main()

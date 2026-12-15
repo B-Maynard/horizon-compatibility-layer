@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+pins=$(python3 scripts/neo_profile.py)
+eval "$pins"
+export HORIZON_TARGET="$MINECRAFT"
+scripts/listener neo
+export HORIZON_JAVA_LISTENER="$root/.work/$NEO_DIR.jar"
+args=".work/$NEO_DIR/libraries/net/neoforged/neoforge/$NEOFORGE/unix_args.txt"
+HORIZON_NEOFORGE_CLASSPATH=$(awk '/^-classpath$/{getline;print;exit}' "$args")
+export HORIZON_NEOFORGE_CLASSPATH
+runner=$(cargo test --locked --test neo --no-run --message-format=json | python3 -c 'import json,sys; print(next(m["executable"] for m in map(json.loads,sys.stdin.readlines()) if m.get("executable")))')
+run_fixture() {
+    game=$(mktemp -d "$root/.work/loader-XXXXXX")
+    ln -s "$root/.work/$NEO_DIR/libraries" "$game/libraries"
+    mkdir "$game/mods"
+    cp ".work/$NEO_DIR/$1.jar" "$game/mods/"
+    (cd "$game" && timeout 120 "$runner" --ignored --nocapture --exact "$2" 2>&1 | tee probe.log)
+    grep -Fq '[java-bridge] stopped' "$game/probe.log"
+    test ! -e "$game/world"
+}
+run_fixture oreguard real_loader_without_a_java_server
+grep -Fq '[oreguard] y=-60 protected=true' "$game/probe.log"
+grep -Fq 'Unmapped Horizon state' "$game/probe.log"
+if [[ $MINECRAFT == 26.1.2 ]]; then
+    grep -Fq '[state-map] 29873/35723 exact Horizon states' "$game/probe.log"
+    grep -Fq 'Unmapped Horizon state minecraft:poplar_planks #27' "$game/probe.log"
+else
+    grep -Fq '[state-map] 35723/35723 exact Horizon states' "$game/probe.log"
+fi
+run_fixture needsplayer player_access_is_rejected_at_startup
+grep -Eq '\[needsplayer\].*BreakBlockEvent.getPlayer.*unmapped by Horizon' "$game/probe.log"

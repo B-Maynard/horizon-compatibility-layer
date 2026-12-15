@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Install stock NeoForge privately, then compile the reference mod against its classes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+pins=$(python3 scripts/neo_profile.py)
+eval "$pins"
+root=$PWD
+export PATH="${JAVA_HOME:?Set JAVA_HOME to JDK 25}/bin:$PATH"
+mkdir -p ".work/$NEO_DIR"
+cd ".work/$NEO_DIR"
+libraries="libraries/net/neoforged"
+args="$libraries/neoforge/$NEOFORGE/unix_args.txt"
+if [[ ! -f $args ]]; then
+    curl -fLsS --retry 3 "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE/neoforge-$NEOFORGE-installer.jar" -o installer.jar
+    echo "$NEOFORGE_INSTALLER_SHA256  installer.jar" | sha256sum -c -
+    java -jar installer.jar --installServer
+fi
+cp=$(awk '/^-classpath$/{getline;print;exit}' "$args")
+[[ $cp == *"/fancymodloader/loader/$FML_LOADER/"* && $cp == *"/bus/$NEOFORGE_BUS/"* ]] || {
+    echo "Unexpected FML loader or event bus in $args" >&2
+    exit 1
+}
+for option in "--fml.neoForgeVersion $NEOFORGE" "--fml.mcVersion $MINECRAFT" "--fml.neoFormVersion ${NEOFORM#*-}"; do
+    grep -Fqx -- "$option" "$args" || { echo "Expected $option in $args" >&2; exit 1; }
+done
+game="$libraries/minecraft-server-patched/$NEOFORGE/minecraft-server-patched-$NEOFORGE.jar"
+neo="$libraries/neoforge/$NEOFORGE/neoforge-$NEOFORGE-universal.jar"
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+for id in oreguard needsplayer; do
+    mod="$root/tests/$id"
+    javac -proc:none --release "$JAVA_RELEASE" -cp "$cp:$game:$neo" -d "$fixture/$id" "$mod"/*.java
+    jar --create --date=2026-01-01T00:00:00Z --file "$fixture/$id.jar" -C "$fixture/$id" test -C "$mod" META-INF
+    mv "$fixture/$id.jar" .
+    sha256sum "$id.jar"
+done

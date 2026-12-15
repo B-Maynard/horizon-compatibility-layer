@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Inputs are local launcher files and the matching server.jar.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+: "${JAVA_HOME:?Set JAVA_HOME to JDK 25}"
+export PATH="$JAVA_HOME/bin:$PATH"
+export RUSTFLAGS="${RUSTFLAGS-}" CARGO_PROFILE_DEV_DEBUG=0
+cd .work/upstream
+cargo build --locked --target-dir ../prep-target -p horizon-prepare
+../prep-target/debug/horizon-prepare --root "$PWD" --prepare \
+    --minecraft-dir "${HORIZON_MINECRAFT_DIR:-$root/.work/mc}" \
+    --server-jar "${HORIZON_SERVER_JAR:-$root/.work/mc/server.jar}" \
+    --output "$root/.work/resources"

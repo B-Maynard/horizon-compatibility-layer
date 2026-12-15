@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Test adapter tables against the development engine's compiled protocol library."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+target = root / ".work/upstream/target/debug"
+dirs = [target / "deps", *(target / "build").glob("*/*/out")]
+libs = [f for path in dirs for f in path.glob("libhorizon_protocol-*.rlib")]
+if not libs:
+    raise SystemExit("Run scripts/build engine first")
+with tempfile.TemporaryDirectory(dir=root / ".work") as tmp:
+    binary = Path(tmp) / "check"
+    args = ["rustc", "--edition=2024", root / "tests/adapter/mapping.rs", "-o", binary]
+    for path in dirs:
+        args.extend(["-L", f"dependency={path}"])
+    args.extend(["--extern", "horizon_protocol=" + str(max(libs, key=lambda p: p.stat().st_mtime))])
+    subprocess.run(args, cwd=root / ".work/engine", check=True)
+    for profile in ("auroral", "matrix"):
+        subprocess.run([binary, profile], check=True)
+        print(profile, "passed")

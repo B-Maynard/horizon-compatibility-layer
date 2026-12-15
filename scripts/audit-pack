@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Static inventory of the pinned FTB pack. No mod is put on the classpath."""
+import argparse
+import concurrent.futures
+import csv
+import json
+import os
+import subprocess
+import tomllib
+import zipfile
+
+from pack_files import PACK, ROOT, WORK, obtain, release
+
+
+def inspect(f):
+    row = {"name": f["name"], "sha256": f["hashes"]["sha256"]}
+    try:
+        path = obtain(f)
+        with zipfile.ZipFile(path) as jar:
+            meta = "META-INF/neoforge.mods.toml"
+            if meta in jar.namelist():
+                doc = tomllib.loads(jar.read(meta).decode("utf-8-sig"))
+                row["ids"] = [mod["modId"] for mod in doc["mods"]]
+                row["mixins"] = [entry["config"] for entry in doc.get("mixins", [])]
+                deps = doc.get("dependencies", [])
+                if isinstance(deps, dict):
+                    deps = [dep for group in deps.values() for dep in group]
+                row["required"] = sorted({dep["modId"] for dep in deps
+                                          if dep.get("type", "required") == "required"
+                                          and dep.get("side", "BOTH") != "CLIENT"})
+            else:
+                row["metadata"] = "No top-level NeoForge descriptor"
+    except (OSError, ValueError, zipfile.BadZipFile, KeyError) as exc:
+        row["error"] = str(exc)
+    return row
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scan", action="store_true", help="download and inspect server candidates (~716 MB)")
+    args = parser.parse_args()
+    WORK.mkdir(parents=True, exist_ok=True)
+    manifest = release()
+    versions = PACK["targets"]
+    mods = [x for x in manifest["files"] if x["type"] == "mod"]
+    candidates = sorted((x for x in mods if not x["clientonly"] and not x["optional"]), key=lambda x:x["name"])
+    print(PACK["pack"], PACK["version"], versions)
+    print(len(mods), "mods,", sum(x["clientonly"] for x in mods), "client only,", len(candidates), "server candidates")
+    if not args.scan:
+        return
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        rows = list(pool.map(inspect, candidates))
+    inputs = [row["sha256"] for row in rows if "error" not in row]
+    java = Path(os.environ["JAVA_HOME"]) / "bin/java"
+    scan = subprocess.run([java, "-Xmx512m", ROOT / "scripts/PackAudit.java"], cwd=WORK, check=True,
+                          input="".join(x+"\n" for x in inputs), stdout=subprocess.PIPE, text=True)
+    methods = dict(line.split("\t", 1) for line in scan.stdout.splitlines())
+    for row in rows:
+        if "error" not in row:
+            row["event_methods"] = methods[row["sha256"]].split()
+            row["unmapped"] = [m for m in row["event_methods"] if m.split(".")[-1] in
+                               {"getLevel", "getPlayer", "shouldNotifyClient", "setNotifyClient"}]
+    report = WORK / "inventory.json"
+    report.write_text(json.dumps(rows, indent=2) + "\n")
+    print(report)
+    print(len(inputs), "verified,", sum(bool(row.get("mixins")) for row in rows), "with mixin declarations")
+    print(sum(bool(row.get("unmapped")) for row in rows), "with unmapped event methods")
+    for row in rows:
+        if "error" in row:
+            print(row["name"], row["error"])
+    if len(inputs) != len(rows):
+        raise SystemExit(1)
+    export = ROOT / "exports" / f"ftb-evolution-2-{PACK['version']}-server-audit.csv"
+    export.parent.mkdir(exist_ok=True)
+    with export.open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow(["JAR", "Mod IDs", "Unmapped direct calls", "Direct event references",
+                         "Mixin configs", "Declared required dependencies (both or server)",
+                         "Metadata note", "SHA-256"])
+        for row in rows:
+            fields = [" | ".join(row.get(k, [])) for k in
+                      ("ids", "unmapped", "event_methods", "mixins", "required")]
+            values = [row["name"], *fields, row.get("metadata", ""), row["sha256"]]
+            writer.writerow(["'" + x if x.lstrip().startswith(("=", "+", "-", "@")) else x for x in values])
+    print(export)
+
+
+if __name__ == "__main__":
+    main()

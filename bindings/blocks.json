@@ -1,0 +1,23 @@
+[
+  {
+    "hook": "break_block",
+    "event": "BreakBlockEvent",
+    "native": "base.rs",
+    "contract": "cancel",
+    "method": "cancelBreak",
+    "context": "acting_guest",
+    "inputs": ["state", "pos"],
+    "unmapped": ["exp_to_drop", "level", "player", "notifyClient"],
+    "neoforge": "net.neoforged.neoforge.event.level.block.BreakBlockEvent"
+  },
+  {
+    "hook": "player_destroyed_block",
+    "event": "PlayerDestroyedBlockEvent",
+    "native": "player_destroyed_block.rs",
+    "contract": "listen",
+    "method": "afterBreak",
+    "inputs": ["state", "pos"],
+    "unmapped": ["block_entity"],
+    "neoforge": null
+  }
+]

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+scripts/checkout
+export RUSTFLAGS="${RUSTFLAGS-}" CARGO_PROFILE_DEV_DEBUG=0
+# Share the dependency cache, but keep the two engine binaries separately.
+export CARGO_TARGET_DIR="$root/.work/upstream/target"
+# GNU ld and rustc together can exhaust memory on a small Linux host.
+if [[ $(uname -s) == Linux ]] && command -v ld.lld >/dev/null && [[ -x /usr/bin/cc ]]; then
+    mkdir -p .work/linker
+    printf '%s\n' '#!/bin/sh' 'exec /usr/bin/cc -fuse-ld=lld "$@"' > .work/linker/cc
+    chmod +x .work/linker/cc
+    export PATH="$root/.work/linker:$PATH"
+fi
+case "${1:-both}" in
+    both) trees=(upstream engine) ;;
+    upstream|engine) trees=("$1") ;;
+    *) echo "Usage: scripts/build [upstream|engine|both]" >&2; exit 2 ;;
+esac
+# Avoid keeping the large client crate's incremental dependency graph in memory.
+client_profile=(--config profile.dev.package.horizon-client.incremental=false --config profile.dev.package.horizon-client.codegen-units=256)
+for tree in "${trees[@]}"; do
+    (cd ".work/$tree" && cargo build "${client_profile[@]}" -j 1 --locked --no-default-features -p horizon-game -p horizon-server)
+    mkdir -p ".work/$tree-bin"
+    cp "$CARGO_TARGET_DIR/debug/horizon-client" ".work/$tree-bin/horizon-engine"
+    cp "$CARGO_TARGET_DIR/debug/horizon-server" ".work/$tree-bin/"
+done

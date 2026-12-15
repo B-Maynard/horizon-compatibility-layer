@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[3,)"
+license="MIT"
+[[mods]]
+modId="horizoncontext"
+version="0.1.0"
+displayName="Horizon server context"

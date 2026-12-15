@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Boot the pinned server pack in a disposable, network-isolated Linux namespace."""
+import argparse
+from collections import Counter
+import json
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from neo_profile import profile
+from smoke import work, configure, free_port, Server, wait_ticks
+
+PINS = profile("26.1.2")
+NEO = work / PINS["NEO_DIR"]
+ARGS = Path("libraries/net/neoforged/neoforge") / PINS["NEOFORGE"] / "unix_args.txt"
+
+
+def sandbox(game):
+    home = Path(os.environ["JAVA_HOME"]).resolve()
+    command = [
+        "bwrap", "--die-with-parent", "--new-session", "--unshare-all", "--clearenv",
+        "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/bin", "/bin",
+        "--symlink", "usr/lib64", "/lib64", "--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev",
+        "--ro-bind", "/etc/ld.so.cache", "/etc/ld.so.cache", "--ro-bind", "/etc/hosts", "/etc/hosts",
+        "--ro-bind", home, "/jdk", "--bind", game, "/game",
+        "--ro-bind", NEO / "libraries", "/game/libraries", "--chdir", "/game"
+    ]
+    env = dict(HOME="/tmp", PATH="/jdk/bin:/usr/bin", JAVA_HOME="/jdk", LANG="C.UTF-8",
+               XDG_DATA_HOME="/tmp/data", XDG_CONFIG_HOME="/tmp/config", HORIZON_HOME="/tmp/horizon",
+               HORIZON_LAUNCHER_HOME="/tmp/launcher", HORIZON_LAUNCHER_NO_SELF_UPDATE="1", HORIZON_NO_AUDIO="1")
+    for key, value in env.items():
+        command.extend(["--setenv", key, value])
+    return command
+
+
+def listener_command(game, heap, host, player, seed):
+    env = dict(os.environ, HORIZON_TARGET="26.1.2")
+    subprocess.run([work.parent / "scripts/listener", "pack"], env=env, check=True)
+    if host:
+        subprocess.run([work.parent / "scripts/listener", "context"], env=dict(env, HORIZON_PACK_HOST="1"), check=True)
+        shutil.copyfile(NEO / "pack-host.jar", game / "mods/context.jar")
+    opts = (NEO / ARGS).read_text().splitlines()
+    command = sandbox(game)
+    if seed is not None:
+        settings = game / ".horizon-neo/server.properties"
+        settings.parent.mkdir(exist_ok=True)
+        settings.write_text(f"level-seed={seed}\n")
+        # Default Server Properties can replace even the metadata host's settings.
+        shutil.copyfile(settings, game / "default-server.properties")
+        command.extend(["--setenv", "HORIZON_PACK_STRUCTURE_SEED", str(seed)])
+    command += [
+        "--ro-bind", work / "neo-26.1.2-pack.jar", "/listener.jar",
+        "--setenv", "HORIZON_PACK_PLAYER", "1" if player else "0",
+        "--setenv", "HORIZON_PACK_HOST", "1" if host else "0",
+        "--setenv", "HORIZON_PACK_TEST", "inventory", "--setenv", "HORIZON_JAVA_LISTENER", "/listener.jar",
+        "--setenv", "HORIZON_NEOFORGE_CLASSPATH", opts[opts.index("-classpath") + 1],
+        "--setenv", "_JAVA_OPTIONS", f"-Duser.home=/tmp -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=4 -Xmx{heap}m",
+    ]
+    return command
+
+
+def region_digests(game):
+    return {path.relative_to(game): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in game.rglob("*.mca")}
+
+
+POI = Path("dimensions/minecraft/overworld/poi")
+
+
+def copy_poi(saved, game):
+    # Use a detached copy, never mount a writable region of the source world.
+    from world_compare import read_chunks
+    path = POI
+    source = saved / "world" / path
+    if not read_chunks(source) or any(source.glob("*.mcc")):
+        raise ValueError("Expected self-contained Horizon POI regions")
+    dest = game / ".horizon-neo/level" / path
+    dest.mkdir(parents=True)
+    for region in source.glob("r.*.*.mca"):
+        shutil.copyfile(region, dest / region.name)
+
+
+def embedded(game, heap, host, player, seed, tick):
+    initial = region_digests(game)
+    if any(path.parts[:-1] != (".horizon-neo", "level", "dimensions", "minecraft", "overworld", "poi")
+           for path in initial) or (initial and not tick):
+        raise RuntimeError("Unexpected staged region file")
+    command = listener_command(game, heap, host, player, seed)
+    if tick:
+        command.extend(["--setenv", "HORIZON_PACK_TICK", "1"])
+    build = subprocess.check_output(["cargo", "test", "--locked", "--test", "neo", "--no-run",
+                                     "--message-format=json"], cwd=work.parent, text=True)
+    runner = next(m["executable"] for m in map(json.loads, build.splitlines()) if m.get("executable"))
+    command += ["--ro-bind", runner, "/probe", "/probe", "--ignored", "--exact", "pack_registries", "--nocapture"]
+    log = game.parent / "embedded.log"
+    with log.open("w") as output:
+        subprocess.run(command, cwd=game, stdout=output, stderr=subprocess.STDOUT, check=True, timeout=900)
+    if host:
+        evidence = log.read_text(errors="replace")
+        for expected in ("Loaded 15/15 KubeJS startup scripts", "Loaded 54/54 KubeJS server scripts",
+                         "Loaded 6 chapter groups, 46 chapters, 1889 quests, 35 reward tables",
+                         "[pack] server lifecycle ready", "[java-bridge] stopped"):
+            if expected not in evidence:
+                raise RuntimeError(f"Missing server evidence {expected} in {log}")
+    if seed is not None and ("[pack] planned four pyramid pieces" not in evidence or
+                             not (game / "pyramid-start.nbt").is_file()):
+        raise RuntimeError(f"Missing structure start in {log}")
+    if player and "[pack] player lifecycle complete" not in evidence:
+        raise RuntimeError(f"Missing player lifecycle marker in {log}")
+    if tick:
+        _, marker, text = evidence.partition("[pack] posting player tick snapshot")
+        if not marker or "[pack] returned from player tick snapshot" not in text or any(
+                "ERROR" in line or "Unmapped Horizon" in line for line in text.splitlines()):
+            raise RuntimeError(f"Player tick listeners failed. See {log}")
+    if initial:
+        print("Checking", len(initial), "copied POI regions")
+        for marker in ("[pack] found saved pyramid at player", "[pack] pyramid slow falling duration=1200 amplifier=4"):
+            if marker not in evidence:
+                raise RuntimeError(f"Missing event result {marker} in {log}")
+    current = region_digests(game)
+    if current.keys() != initial.keys() or list(game.rglob("*.mcc")) or list(game.rglob("level.dat")):
+        raise RuntimeError("Java terrain data in the embedded test")
+    mods = {row.split("\t")[0] for row in (game / "mods.tsv").read_text().splitlines()}
+    missing = {"kubejs", "auroral", "ftbteams", "ftbchunks", "ftblibrary"} - mods
+    if missing:
+        raise RuntimeError(f"Missing mods {missing}")
+    entries = [row.split("\t") for row in (game / "registry.tsv").read_text().splitlines()]
+    if not {("BLOCK", "ftb:blaze_block"), ("ITEM", "ftb:oil_residue"), ("FLUID", "ftb:industrial_coolant")}.issubset(
+            {(kind, key) for kind, _, key, _ in entries}):
+        raise RuntimeError("Missing KubeJS registrations")
+    print(len(mods), "loaded mod IDs")
+    print("Non-Minecraft entries", dict(Counter(t for t, _, k, _ in entries if not k.startswith("minecraft:"))))
+
+
+def client(game, heap):
+    from client_fixture import item_observer, client_command, CLIENT
+    item_observer(game)
+    args = client_command(game, heap, optimized=True)
+    args = [str(a).replace(str(CLIENT), "/client").replace(str(game), "/game") for a in args]
+    args[0] = "/jdk/bin/java"
+    command = sandbox(game) + [
+        "--dir", "/tmp/.X11-unix", "--ro-bind", Path("/usr/bin/awk").resolve(), "/etc/alternatives/awk",
+        "--ro-bind", CLIENT, "/client", "--ro-bind", "/etc/fonts", "/etc/fonts",
+        "--setenv", "HORIZON_TEST_MENU", "1", "--setenv", "LIBGL_ALWAYS_SOFTWARE", "1",
+        "--setenv", "ALSOFT_DRIVERS", "null", "--setenv", "LP_NUM_THREADS", "2",
+        "/usr/bin/xvfb-run", "-a", "-e", "/dev/stderr", "-s", "-screen 0 1024x768x24", *args,
+    ]
+    log = game.parent / "client.log"
+    with log.open("w") as output:
+        result = subprocess.run(command, cwd=game, stdout=output, stderr=subprocess.STDOUT, timeout=1200)
+    if result.returncode or "[item-probe] reached title screen" not in log.read_text(errors="replace"):
+        raise RuntimeError(f"Client did not complete the title screen check. See {log}")
+    print("Full client reached the title screen and exited")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--client", action="store_true", help="launch the full client to the title screen only")
+    parser.add_argument("--heap", type=int, help="maximum heap in MiB")
+    parser.add_argument("--embedded", action="store_true", help="run the JNI registration test without gameplay")
+    parser.add_argument("--structure", type=int, metavar="SEED", help="plan the spawn structure without placing blocks")
+    parser.add_argument("--snapshot", type=Path, help="use nearby blocks from a saved test-spawn run for --player-tick")
+    parser.add_argument("--player-tick", action="store_true", help="post one player tick event for a tick-200 snapshot")
+    parser.add_argument("--player", action="store_true", help="also exercise login and logout without terrain or a socket")
+    parser.add_argument("--host", action="store_true", help="also test server metadata and lifecycle through JNI")
+    parser.add_argument("--block", action="store_true", help="exercise both blaze block recipes on stock")
+    args = parser.parse_args()
+    if args.heap is None:
+        args.heap = 3600 if args.client else 4608
+    if args.snapshot:
+        args.player_tick = True
+    if args.player_tick:
+        args.player = True
+    if args.player or args.structure is not None:
+        args.host = True
+    if args.client and (args.host or args.embedded or args.block):
+        parser.error("run the client separately")
+    if args.host:
+        args.embedded = True
+    if args.embedded and args.block:
+        parser.error("the embedded test runs without a world")
+    run = Path(tempfile.mkdtemp(dir=work, prefix="full-"))
+    print(run, flush=True)
+    game = run / ("client" if args.client else "server")
+    stage_args = [work.parent / "scripts/stage-pack"]
+    if args.client:
+        stage_args.append("--client")
+    stage = subprocess.check_output(stage_args, text=True)
+    Path(stage.splitlines()[-1]).rename(game)
+    (game / "libraries").mkdir()
+    if args.client:
+        return client(game, args.heap)
+    if args.snapshot:
+        from pyramid import spawn_snapshot
+        from world_compare import world_info
+        saved = args.snapshot / "server"
+        snapshot = spawn_snapshot(saved / "world")
+        original = region_digests(saved / "world" / POI)
+        copy_poi(saved, game)
+        seed, spawn = world_info(saved / "world")
+        if snapshot["biome"] != "ftb:pyramid" or list(spawn) != snapshot["pos"]:
+            raise ValueError("Expected saved pyramid biome and spawn")
+        if args.structure is not None and seed != args.structure:
+            raise ValueError("Snapshot seed mismatch")
+        args.structure = seed
+        shutil.copyfile(saved / ".horizon-neo/pyramid-start.nbt", game / "saved-start.nbt")
+        print("Tick snapshot", len(snapshot["cells"]), "blocks in", snapshot["biome"], flush=True)
+        (game / "cell.json").write_text(json.dumps(snapshot))
+    if args.embedded:
+        embedded(game, args.heap, args.host, args.player, args.structure, args.player_tick)
+        if args.snapshot:
+            from pyramid import poi_contents
+            from world_compare import read_chunks
+            source = saved / "world" / POI
+            if original != region_digests(source):
+                raise RuntimeError("Source POI regions changed")
+            expected = poi_contents(read_chunks(source), {5023})
+            actual = poi_contents(read_chunks(game / ".horizon-neo/level" / POI), {5023, 4790})
+            if expected != actual:
+                raise RuntimeError("POI records changed during player event")
+            print("Source hashes and all decoded POI records match")
+        return
+    configure(game, free_port())
+    with (game / "server.properties").open("a") as out:
+        out.write("allow-flight=true\nenable-command-block=true\nmax-tick-time=180000\nsync-chunk-writes=false\n")
+    # Default Server Properties overwrites server.properties on the first boot.
+    # Apply these overrides only to this disposable copy of the pack.
+    (game / "default-server.properties").write_bytes((game / "server.properties").read_bytes())
+    command = sandbox(game) + [
+        "/jdk/bin/java", "-Duser.home=/tmp", "-XX:ActiveProcessorCount=2",
+        f"-Xmx{args.heap}m", f"@{ARGS}", "--nogui"
+    ]
+    server = Server(command, game, "stock")
+    try:
+        server.wait_for(r"Done \(", timeout=900)
+        actual = (game / "server.properties").read_text().splitlines()
+        for line in ["server-ip=127.0.0.1", "level-seed=420042", "online-mode=false", "view-distance=3"]:
+            if line not in actual:
+                raise RuntimeError(f"Pack changed test setting {line}")
+        if args.block:
+            from blaze import craft
+            server.console("forceload add 0 0 15 15")
+            wait_ticks(server, 100)
+            craft(server)
+            craft(server, True)
+        server.console("save-all flush")
+        server.wait_for("Saved the game", timeout=600)
+    finally:
+        server.stop(timeout=180)
+    if server.process.returncode or not (game / "world/level.dat").is_file():
+        raise SystemExit(f"Check {server.log_path}")
+    print("Stock server started and saved")
+
+
+if __name__ == "__main__":
+    main()

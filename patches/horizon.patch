@@ -1,0 +1,778 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index c325a31..2e8f95d 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -276,7 +276,7 @@ version = "0.38.0+1.3.281"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0bb44936d800fea8f016d7f2311c6a4f97aebd5dc86f09906139ec848cf3a46f"
+ dependencies = [
+- "libloading",
++ "libloading 0.8.9",
+ ]
+ 
+ [[package]]
+@@ -1576,7 +1576,7 @@ version = "0.5.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "ab8ecd87370524b461f8557c119c405552c396ed91fc0a8eec68679eab26f94a"
+ dependencies = [
+- "libloading",
++ "libloading 0.8.9",
+ ]
+ 
+ [[package]]
+@@ -2102,6 +2102,12 @@ version = "0.30.10"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "19fc433e8437a212d1b6f1e68c7824af3aed907da60afa994e7f542d18d12aa9"
+ 
++[[package]]
++name = "glob"
++version = "0.3.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
++
+ [[package]]
+ name = "glow"
+ version = "0.17.0"
+@@ -2458,6 +2464,7 @@ dependencies = [
+  "horizon-guest-stack",
+  "horizon-hooks",
+  "horizon-items",
++ "horizon-java-bridge",
+  "horizon-java-properties",
+  "horizon-mod-api",
+  "horizon-mod-api-gen",
+@@ -2571,6 +2578,7 @@ dependencies = [
+  "horizon-hooks",
+  "horizon-items",
+  "horizon-java-properties",
++ "horizon-java-bridge",
+  "horizon-mcp",
+  "horizon-mod-api",
+  "horizon-mod-api-macros",
+@@ -2735,7 +2743,7 @@ version = "0.1.0"
+ dependencies = [
+  "cpal",
+  "hidapi",
+- "libloading",
++ "libloading 0.8.9",
+  "log",
+  "windows 0.62.2",
+ ]
+@@ -2873,6 +2881,13 @@ dependencies = [
+  "serde_json",
+ ]
+ 
++[[package]]
++name = "horizon-java-bridge"
++version = "0.1.0"
++dependencies = [
++ "jni 0.21.1",
++]
++
+ [[package]]
+ name = "horizon-java-properties"
+ version = "0.1.0"
+@@ -2989,7 +3004,7 @@ dependencies = [
+  "horizon-mod-points",
+  "horizon-mod-render",
+  "horizon-mod-wasm",
+- "libloading",
++ "libloading 0.8.9",
+  "log",
+  "serde",
+  "serde_json",
+@@ -3157,7 +3172,7 @@ dependencies = [
+ name = "horizon-narrator"
+ version = "0.1.0"
+ dependencies = [
+- "libloading",
++ "libloading 0.8.9",
+  "log",
+  "objc2 0.6.5",
+  "objc2-app-kit 0.3.2",
+@@ -3819,6 +3834,15 @@ version = "1.0.19"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+ 
++[[package]]
++name = "java-locator"
++version = "0.1.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1877fd0f6d8ba62e01ef5d8df00c9c61c4d568f771d0d607b9d4797b5073b281"
++dependencies = [
++ "glob",
++]
++
+ [[package]]
+ name = "jni"
+ version = "0.21.1"
+@@ -3828,7 +3852,9 @@ dependencies = [
+  "cesu8",
+  "cfg-if",
+  "combine",
++ "java-locator",
+  "jni-sys 0.3.1",
++ "libloading 0.7.4",
+  "log",
+  "thiserror 1.0.69",
+  "walkdir",
+@@ -3921,7 +3947,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "6aae1df220ece3c0ada96b8153459b67eebe9ae9212258bb0134ae60416fdf76"
+ dependencies = [
+  "libc",
+- "libloading",
++ "libloading 0.8.9",
+  "pkg-config",
+ ]
+ 
+@@ -3967,6 +3993,16 @@ version = "0.2.191"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+ 
++[[package]]
++name = "libloading"
++version = "0.7.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b67380fd3b2fbe7527a606e18729d21c6f3951633d0500574c4dc22d2d638b9f"
++dependencies = [
++ "cfg-if",
++ "winapi",
++]
++
+ [[package]]
+ name = "libloading"
+ version = "0.8.9"
+@@ -7973,7 +8009,7 @@ dependencies = [
+  "js-sys",
+  "khronos-egl",
+  "libc",
+- "libloading",
++ "libloading 0.8.9",
+  "log",
+  "naga",
+  "naga-types",
+@@ -8582,7 +8618,7 @@ dependencies = [
+  "as-raw-xcb-connection",
+  "gethostname",
+  "libc",
+- "libloading",
++ "libloading 0.8.9",
+  "once_cell",
+  "rustix 1.1.6",
+  "x11rb-protocol",
+diff --git a/crates/horizon-client-lib/Cargo.toml b/crates/horizon-client-lib/Cargo.toml
+index 558dbc6..d543c80 100644
+--- a/crates/horizon-client-lib/Cargo.toml
++++ b/crates/horizon-client-lib/Cargo.toml
+@@ -16,6 +16,7 @@ horizon-game-discovery = { path = "../horizon-game-discovery" }
+ path = "../horizon-client/src/client_lib.rs"
+ 
+ [dependencies]
++horizon-java-bridge = { path = "../../../.." }
+ horizon-guest-stack = { path = "../horizon-guest-stack" }
+ horizon-mod-api-macros = { path = "../horizon-mod-api-macros" }
+ horizon-engine-slots = { path = "../horizon-engine-slots" }
+diff --git a/crates/horizon-client/Cargo.toml b/crates/horizon-client/Cargo.toml
+index f9154c5..9d4a17b 100644
+--- a/crates/horizon-client/Cargo.toml
++++ b/crates/horizon-client/Cargo.toml
+@@ -16,6 +16,7 @@ horizon-mod-api-gen = { path = "../horizon-mod-api-gen" }
+ winresource = "0.1"
+ 
+ [dependencies]
++horizon-java-bridge = { path = "../../../.." }
+ horizon-guest-stack = { path = "../horizon-guest-stack" }
+ horizon-cosmetics = { path = "../horizon-cosmetics" }
+ horizon-hooks = { path = "../horizon-hooks" }
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index da9e0a7..4d3f229 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -1957,6 +1957,7 @@ struct Game<'a> {
+     /// The dedicated server's run in flight, for a worker's panic to stop and
+     /// save it (game/interface/dedicated/mod.rs, `EmergencyStop`).
+     emergency_save: Option<std::sync::Arc<dedicated::EmergencyStop>>,
++    java_bridge: Option<std::sync::Arc<horizon_java_bridge::Bridge>>,
+     /// The open world is shared behind an invite code (game/network/friends.rs).
+     #[cfg(feature = "friends")]
+     friends: Option<friends::Sharing>,
+@@ -4587,6 +4588,32 @@ impl Game<'_> {
+         let mut canceled = false;
+         let mut exp_to_drop = None;
+         self.native_break_block(pos, state, &mut canceled, &mut exp_to_drop);
++        if let Some(bridge) = &self.java_bridge {
++            // as_guest_at installs the acting connection's identity for this turn.
++            let actor = match (
++                self.lan_acting_uuid,
++                self.lan_acting_name.as_deref(),
++                self.player.as_ref(),
++            ) {
++                (Some(uuid), Some(name), Some(p)) if !self.lan_acting_fake => {
++                    Some(horizon_java_bridge::Actor {
++                        uuid,
++                        name,
++                        dimension: self.dim.id(),
++                        mode: self.mode.id(),
++                        position: [p.position.x, p.position.y, p.position.z],
++                    })
++                }
++                _ => None,
++            };
++            canceled = bridge.canceled_by(
++                &self.res.facts().get(state).name,
++                state.0,
++                pos,
++                canceled,
++                actor,
++            );
++        }
+         if canceled {
+             return Ok(false);
+         }
+@@ -12279,6 +12306,7 @@ impl<'a> Game<'a> {
+             level_shapes: Default::default(),
+             serving: None,
+             emergency_save: None,
++            java_bridge: None,
+             world_options: None,
+             options_to_world_options: false,
+             command_block_screen: None,
+diff --git a/crates/horizon-client/src/game/interface/dedicated/mod.rs b/crates/horizon-client/src/game/interface/dedicated/mod.rs
+index f6d9bb5..7f695ee 100644
+--- a/crates/horizon-client/src/game/interface/dedicated/mod.rs
++++ b/crates/horizon-client/src/game/interface/dedicated/mod.rs
+@@ -1874,7 +1874,12 @@ impl Game<'_> {
+             }
+         });
+         let finished = Finished(emergency.clone());
+-        let result = self.run_server_lifecycle(true, Self::run_dedicated_inner);
++        let result = horizon_java_bridge::Bridge::run(|bridge| {
++            self.java_bridge = bridge;
++            let result = self.run_server_lifecycle(true, Self::run_dedicated_inner);
++            self.java_bridge = None;
++            result
++        })?;
+         // Everything the stop saves has been saved: the crashing worker may go.
+         drop(finished);
+         self.emergency_save = None;
+diff --git a/crates/horizon-client/src/game/modding/mods/mod.rs b/crates/horizon-client/src/game/modding/mods/mod.rs
+index 70e19a5..d3429ea 100644
+--- a/crates/horizon-client/src/game/modding/mods/mod.rs
++++ b/crates/horizon-client/src/game/modding/mods/mod.rs
+@@ -907,6 +907,18 @@ pub(super) fn content_overlay(
+     if !errors.is_empty() {
+         return Err(errors.join("\n").into());
+     }
++    let java_types = horizon_java_bridge::block_entities::configured(
++        mods.iter()
++            .flat_map(|m| m.content.blocks.iter().map(|block| block.id.as_str())),
++    )?;
++    let mut types = std::borrow::Cow::Borrowed(types.as_slice());
++    if !java_types.is_empty() {
++        types.to_mut().extend(
++            java_types
++                .into_iter()
++                .map(|(id, blocks)| horizon_mod_package::content::BlockEntityType { id, blocks }),
++        );
++    }
+     let declared_ids = (blocks.iter().map(|b| ("block", b.id.as_str())))
+         .chain(items.iter().map(|i| ("item", i.id.as_str())))
+         .chain(types.iter().map(|t| ("block entity type", t.id.as_str())))
+@@ -939,7 +951,7 @@ pub(super) fn content_overlay(
+             Some(types) => types,
+             None => known.insert(mod_content::known_components(root)?),
+         };
+-        let errors = mod_content::accept_declared(&mut mods, blocks, items, types, known);
++        let errors = mod_content::accept_declared(&mut mods, blocks, items, &types, known);
+         if !errors.is_empty() {
+             return Err(errors.join("\n").into());
+         }
+diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizon-client/src/game/native_hooks/base.rs
+index f071f52..5ceac51 100644
+--- a/crates/horizon-client/src/game/native_hooks/base.rs
++++ b/crates/horizon-client/src/game/native_hooks/base.rs
+@@ -716,7 +716,36 @@ impl Game<'_> {
+         context: &LifecycleContext,
+         phase: ServerTickPhase,
+     ) {
++        let end = matches!(phase, ServerTickPhase::ServerTickEnd { .. });
+         self.fire_server_tick(context, phase);
++        if end
++            && let Some(bridge) = &self.java_bridge
++            && let Some(host) = &self.lan
++        {
++            use horizon_protocol::{
++                buf::Reader,
++                packets::{configuration::CustomPayload, play::Clientbound},
++            };
++            for guest in host.hub.guests.iter().filter(|g| g.participates_online()) {
++                let Some(bytes) = bridge.take_payloads(guest.uuid) else {
++                    continue;
++                };
++                let mut batch = Reader::new(&bytes);
++                while let Ok(length) = batch.u32() {
++                    let Ok(frame) = batch.bytes(length as usize) else {
++                        break;
++                    };
++                    let mut reader = Reader::new(frame);
++                    let Ok(channel) = reader.string(32767) else {
++                        break;
++                    };
++                    guest.send(&Clientbound::CustomPayload(CustomPayload {
++                        channel,
++                        data: reader.rest().to_vec(),
++                    }));
++                }
++            }
++        }
+     }
+     /// Before an authoritative server level's tick pass. `dimension` is its ID.
+     pub(in crate::game) fn native_level_tick_pre(&mut self, level: LevelRef) {
+@@ -3712,6 +3741,20 @@ impl Game<'_> {
+     /// Once a join, with no player's state swapped in. Server-side.
+     pub(in crate::game) fn native_player_logged_in(&mut self, player: u128, name: &str) {
+         self.fire_player_logged_in(player, name);
++        if let Some(bridge) = &self.java_bridge
++            && let Some(host) = &self.lan
++            && let Some(i) = host.hub.guests.uuid_index(player)
++            && let Some(g) = host.hub.guests.get(i)
++            && g.participates_online()
++        {
++            bridge.login(horizon_java_bridge::Actor {
++                uuid: player,
++                name,
++                dimension: &g.dimension,
++                mode: g.game_mode,
++                position: g.position,
++            });
++        }
+     }
+     /// `player` (`name`) left the game (NeoForge's `PlayerLoggedOutEvent`), by
+     /// any path: a lost connection, a kick, the server stopping or failing.
+@@ -3723,6 +3766,9 @@ impl Game<'_> {
+     /// Server-side.
+     pub(in crate::game) fn native_player_logged_out(&mut self, player: u128, name: &str) {
+         self.fire_player_logged_out(player, name);
++        if let Some(bridge) = &self.java_bridge {
++            bridge.logout(player);
++        }
+     }
+     /// `PlayerRespawnPositionEvent`: where `player` respawns, once the server found it. The
+     /// `original_*` arguments are that point; the mods may change `level`, `position`, `yaw`,
+diff --git a/crates/horizon-client/src/game/native_hooks/player_destroyed_block.rs b/crates/horizon-client/src/game/native_hooks/player_destroyed_block.rs
+index da4070e..c8370ce 100644
+--- a/crates/horizon-client/src/game/native_hooks/player_destroyed_block.rs
++++ b/crates/horizon-client/src/game/native_hooks/player_destroyed_block.rs
+@@ -14,5 +14,8 @@ impl Game<'_> {
+         block_entity: Option<Compound>,
+     ) {
+         self.fire_player_destroyed_block(pos, state, block_entity);
++        if let Some(bridge) = &self.java_bridge {
++            bridge.destroyed(&self.res.facts().get(state).name, state.0, pos);
++        }
+     }
+ }
+diff --git a/crates/horizon-client/src/game/network/lan_actions/commands.rs b/crates/horizon-client/src/game/network/lan_actions/commands.rs
+index 090efd5..5bb5d1e 100644
+--- a/crates/horizon-client/src/game/network/lan_actions/commands.rs
++++ b/crates/horizon-client/src/game/network/lan_actions/commands.rs
+@@ -24,6 +24,26 @@ impl Game<'_> {
+         let Some(host) = self.lan.as_ref() else {
+             return;
+         };
++        if !canceled
++            && let Some(bridge) = &self.java_bridge
++            && let Some(g) = host.hub.guest(conn)
++            && g.participates_online()
++            && let Some(reply) = bridge.player_command(
++                horizon_java_bridge::Actor {
++                    uuid: g.uuid,
++                    name: &g.name,
++                    dimension: &g.dimension,
++                    mode: g.game_mode,
++                    position: g.position,
++                },
++                command,
++            )
++        {
++            canceled = true;
++            for line in reply.lines() {
++                replies.push(horizon_client::text::Text::literal(line.to_owned()));
++            }
++        }
+         for line in replies {
+             host.hub.send_to(
+                 conn,
+diff --git a/crates/horizon-client/src/game/network/lan_actions/packets.rs b/crates/horizon-client/src/game/network/lan_actions/packets.rs
+index dc1c4a0..c243b9f 100644
+--- a/crates/horizon-client/src/game/network/lan_actions/packets.rs
++++ b/crates/horizon-client/src/game/network/lan_actions/packets.rs
+@@ -143,6 +143,12 @@ impl Game<'_> {
+         let Some(gi) = host.hub.guests.iter().position(|g| g.conn == conn) else {
+             return;
+         };
++        if let S::CustomPayload(p) = &packet
++            && let Some(bridge) = &self.java_bridge
++            && host.hub.guests[gi].participates_online()
++        {
++            bridge.inbound(host.hub.guests[gi].uuid, &p.channel, &p.data);
++        }
+         // ServerPlayer.die sets waitingForRespawn, which stops only the handlers behind
+         // hasClientLoaded (handleMovePlayer, handlePlayerAction, handleUseItemOn,
+         // handleUseItem, handleAttack, handleInteract, handlePlayerCommand,
+diff --git a/crates/horizon-client/src/lan/conn.rs b/crates/horizon-client/src/lan/conn.rs
+index 76fa1a7..9e04e63 100644
+--- a/crates/horizon-client/src/lan/conn.rs
++++ b/crates/horizon-client/src/lan/conn.rs
+@@ -2230,6 +2230,22 @@ fn configure(
+         }
+         p.try_encode().and_then(|body| c.send(&body)).map_err(e)
+     };
++    let neo = horizon_java_bridge::network::enabled();
++    let mut negotiated = false;
++    if neo {
++        if !shared.config.bind.is_some_and(|ip| ip.is_loopback())
++            || !c.older_client().is_some_and(|v| v.protocol() == 775)
++        {
++            return Err("NeoForge test requires a loopback server and protocol 775".into());
++        }
++        send(
++            c,
++            cfg::Clientbound::CustomPayload(cfg::CustomPayload {
++                channel: "neoforge:register".into(),
++                data: vec![0], // ModdedNetworkQueryPayload with an empty map
++            }),
++        )?;
++    }
+     send(
+         c,
+         cfg::Clientbound::CustomPayload(cfg::CustomPayload {
+@@ -2306,6 +2322,20 @@ fn configure(
+             continue;
+         };
+         match packet {
++            cfg::Serverbound::CustomPayload(p) if neo && p.channel == "neoforge:register" => {
++                if negotiated {
++                    return Err("duplicate NeoForge registration".into());
++                }
++                let data = horizon_java_bridge::network::negotiate(&p.data)?;
++                send(
++                    c,
++                    cfg::Clientbound::CustomPayload(cfg::CustomPayload {
++                        channel: "neoforge:network".into(),
++                        data,
++                    }),
++                )?;
++                negotiated = true;
++            }
+             cfg::Serverbound::ClientInformation(i) => info = i,
+             cfg::Serverbound::CustomPayload(p) if p.channel == "minecraft:brand" => {
+                 brand = horizon_protocol::buf::Reader::new(&p.data)
+@@ -2347,6 +2377,9 @@ fn configure(
+                 datapack_offer = Some(p.data);
+             }
+             cfg::Serverbound::SelectKnownPacks(p) => {
++                if neo && !negotiated {
++                    return Err("missing NeoForge registration".into());
++                }
+                 // A Horizon client that never answered predates the negotiation.
+                 if let Err(error) = payload_negotiation.finish_without_offer() {
+                     return Err(negotiation_disconnect(c, error));
+@@ -2414,6 +2447,96 @@ fn configure(
+             }),
+         )?;
+     }
++    // A stock NeoForge client speaks SyncRegistries instead of horizon:mod_list.
++    // Accept only the reviewed single-item content package with the required
++    // play channel, a matching local registry and a complete sync acknowledgement.
++    let mut neo_content = None;
++    if neo && let Some(snapshot) = horizon_java_bridge::network::registry_sync()? {
++        use horizon_protocol::mod_list::Side;
++        let mut both = server_mods.iter().filter(|m| m.side == Side::Both);
++        let entry = both.next().ok_or("missing Horizon registry adapter")?;
++        if both.next().is_some() {
++            return Err("unmapped Horizon content in NeoForge registry test".into());
++        }
++        let mut registry = horizon_protocol::buf::Reader::new(&snapshot);
++        let first = registry.i32().map_err(e)?;
++        let (key, remote, block) = match (entry.id.as_str(), entry.version.as_str(), first) {
++            ("auroral", "1.5.12", id) if id >= 1506 => ("auroral:aurora_ender_shard", id, None),
++            ("chisel", "26.1.2+21", -1) => {
++                let blocks = sync
++                    .builtin
++                    .registries
++                    .get("minecraft:block")
++                    .ok_or("missing block registry")?;
++                if blocks.names.len() != 1287 || blocks.id("chisel:futura_matrix") != Some(1286) {
++                    return Err("unexpected Horizon block layout".into());
++                }
++                let item = registry.i32().map_err(e)?;
++                let block = registry.i32().map_err(e)?;
++                let state = registry.i32().map_err(e)?;
++                let count = registry.i32().map_err(e)?;
++                ("chisel:futura_matrix", item, Some((block, state, count)))
++            }
++            _ => return Err("unmapped NeoForge content package".into()),
++        };
++        let items = sync
++            .builtin
++            .registries
++            .get("minecraft:item")
++            .ok_or("missing item registry")?;
++        let local = items.id(key).ok_or("missing modded item")?;
++        if items.names.len() != 1659 || local != 1658 {
++            return Err("unexpected Horizon item layout".into());
++        }
++        let mut complete = false;
++        while registry.remaining() > 0 {
++            let n = registry.u32().map_err(e)? as usize;
++            let mut frame = horizon_protocol::buf::Reader::new(registry.bytes(n).map_err(e)?);
++            let channel = frame.string(32767).map_err(e)?;
++            complete = channel == "neoforge:frozen_registry_sync_completed";
++            send(
++                c,
++                cfg::Clientbound::CustomPayload(cfg::CustomPayload {
++                    channel,
++                    data: frame.rest().to_vec(),
++                }),
++            )?;
++        }
++        if !complete {
++            return Err("incomplete NeoForge registry snapshot".into());
++        }
++        loop {
++            let (id, payload) = recv_within(c, &mut automatic)?;
++            let packet = receive_configuration(
++                c,
++                id,
++                &payload,
++                &payload_transport,
++                &mut payload_negotiation,
++            )?;
++            match packet {
++                Some(cfg::Serverbound::CustomPayload(p))
++                    if p.channel == "neoforge:frozen_registry_sync_completed"
++                        && p.data.is_empty() =>
++                {
++                    break;
++                }
++                Some(cfg::Serverbound::ClientInformation(i)) => info = i,
++                Some(cfg::Serverbound::CustomPayload(_)) | None => {}
++                _ => return Err("expected NeoForge registry acknowledgment".into()),
++            }
++        }
++        if !horizon_protocol::adapter::bind_neo_content(remote, block) {
++            return Err("conflicting NeoForge item mapping".into());
++        }
++        eprintln!("[network] synced {key} {local} <-> {remote} block={block:?}");
++        neo_content = Some(entry.id.as_str());
++    }
++    let server_mods: Vec<_> = server_mods
++        .iter()
++        .filter(|entry| Some(entry.id.as_str()) != neo_content)
++        .cloned()
++        .collect();
+     let difference = horizon_protocol::mod_list::compare(&server_mods, &client_mods);
+     if !difference.is_empty() {
+         let text = mod_mismatch(&difference);
+@@ -2525,7 +2648,22 @@ fn configure(
+     for packet in sync.registry_packets(known_pack, &shared.config.levels) {
+         send(c, cfg::Clientbound::RegistryData(packet))?;
+     }
+-    send(c, cfg::Clientbound::UpdateTags(sync.tags.clone()))?;
++    let mut tags = sync.tags.clone();
++    if neo {
++        let items = tags
++            .registries
++            .iter_mut()
++            .find(|r| r.registry == "minecraft:item")
++            .ok_or("missing item tags for NeoForge")?;
++        if items.tags.iter().any(|tag| tag.name == UNAVAILABLE_INPUT) {
++            return Err("reserved NeoForge compatibility tag already present".into());
++        }
++        items.tags.push(cfg::TagEntry {
++            name: UNAVAILABLE_INPUT.into(),
++            ids: Vec::new(),
++        });
++    }
++    send(c, cfg::Clientbound::UpdateTags(tags))?;
+     // addOptionalTasks: the code of conduct task comes first.
+     // A client before 1.21.9 has no such packet (its session drops it) and could never answer: it is skipped.
+     if let Some(text) =
+@@ -3781,6 +3919,37 @@ pub fn sweep_shared_frames() {
+     frames.evict(&mut cache);
+ }
+ 
++// An empty explicit ingredient crashes 26.1.2 NeoForge's Ingredient constructor.
++// A bound empty tag matches nothing and keeps every stonecutter index stable.
++const UNAVAILABLE_INPUT: &str = "horizon:unavailable_stonecutter_input";
++
++fn neo_recipes(body: &[u8]) -> horizon_protocol::Result<Option<Vec<u8>>> {
++    use horizon_protocol::{
++        adapter::ServerVersion,
++        buf::Reader,
++        ids::play::clientbound::UPDATE_RECIPES,
++        packets::recipes::{HolderSet, SlotDisplay},
++    };
++    let mut reader = Reader::new(body);
++    if reader.varint()? != UPDATE_RECIPES {
++        return Ok(None);
++    }
++    let mut packet = play::Clientbound::decode(UPDATE_RECIPES, reader.rest())?;
++    let play::Clientbound::UpdateRecipes(recipes) = &mut packet else {
++        return Ok(None);
++    };
++    let ids = ServerVersion::V26_1.ids().expect("26.1 item table");
++    for (input, output) in &mut recipes.stonecutter {
++        if let HolderSet::Items(items) = input
++            && items.iter().all(|&id| ids.item.down(id).is_none())
++        {
++            *input = HolderSet::Tag(UNAVAILABLE_INPUT.into());
++            *output = SlotDisplay::Empty;
++        }
++    }
++    Ok(Some(packet.encode()))
++}
++
+ /// Frame one packet body into `out`: a large one compressed through
+ /// [`SharedFrames`], so a chunk column sent to fifty players is compressed
+ /// once, not fifty times. The bytes on the wire are the same.
+@@ -3799,7 +3968,15 @@ pub(super) fn frame_body(
+     if !writer.serves_older_client() {
+         return frame_one(writer, body, out, shared);
+     }
+-    for body in writer.for_client(body)? {
++    let recipes = if body.first()
++        == Some(&((horizon_protocol::ids::play::clientbound::UPDATE_RECIPES as u8) | 0x80))
++        && horizon_java_bridge::network::enabled()
++    {
++        neo_recipes(body)?
++    } else {
++        None
++    };
++    for body in writer.for_client(recipes.as_deref().unwrap_or(body))? {
+         frame_one(writer, &body, out, shared)?;
+     }
+     Ok(())
+diff --git a/crates/horizon-protocol/src/adapter.rs b/crates/horizon-protocol/src/adapter.rs
+index 78491d3..90cdfca 100644
+--- a/crates/horizon-protocol/src/adapter.rs
++++ b/crates/horizon-protocol/src/adapter.rs
+@@ -51,6 +51,54 @@ use crate::{
+     buf::{Reader, write_varint},
+ };
+ 
++// Dedicated, single-world NeoForge profile. Match the lifetime of the engine's
++// immutable registries. Never replace a vanilla mapping or change an established one.
++static NEO_IDS: std::sync::OnceLock<ids::Ids> = std::sync::OnceLock::new();
++
++pub fn bind_neo_content(remote_item: i32, block: Option<(i32, i32, i32)>) -> bool {
++    use ids::Remap;
++    if remote_item < 1506 {
++        return false;
++    }
++    if let Some((id, state, count)) = block
++        && (id < 1168 || state < 29873 || state >= count)
++    {
++        return false;
++    }
++    let mapped = NEO_IDS.get_or_init(|| {
++        let base = ServerVersion::V26_1.ids().expect("26.1 tables");
++        let mut ids = *base;
++        ids.item = Remap::Extension {
++            base: &base.item,
++            remote: remote_item,
++            local: 1658,
++        };
++        if let Some((id, state, count)) = block {
++            ids.block = Remap::Extension {
++                base: &base.block,
++                remote: id,
++                local: 1286,
++            };
++            ids.block_state = Remap::Extension {
++                base: &base.block_state,
++                remote: state,
++                local: 35723,
++            };
++            ids.states = (count as u32, 35724);
++        }
++        ids
++    });
++    mapped.item.down(1658) == Some(remote_item)
++        && match block {
++            Some((id, state, count)) => {
++                mapped.block.down(1286) == Some(id)
++                    && mapped.block_state.down(35723) == Some(state)
++                    && mapped.states == (count as u32, 35724)
++            }
++            None => mapped.block.down(1286).is_none(),
++        }
++}
++
+ /// The protocol a server speaks.
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+ pub enum ServerVersion {
+@@ -394,7 +442,7 @@ impl ServerVersion {
+         match self {
+             Self::Current => None,
+             Self::V26_2 => Some(&V26_2),
+-            Self::V26_1 => Some(&V26_1),
++            Self::V26_1 => Some(NEO_IDS.get().unwrap_or(&V26_1)),
+             Self::V1_21_11 => Some(&V1_21_11),
+             Self::V1_21_10 => Some(&V1_21_10),
+             Self::V1_21_8 => Some(&V1_21_8),
+diff --git a/crates/horizon-protocol/src/adapter/ids.rs b/crates/horizon-protocol/src/adapter/ids.rs
+index 3385713..82639f0 100644
+--- a/crates/horizon-protocol/src/adapter/ids.rs
++++ b/crates/horizon-protocol/src/adapter/ids.rs
+@@ -13,6 +13,13 @@ use std::{
+ pub enum Remap {
+     /// Numbered alike.
+     Same,
++    /// One reviewed NeoForge entry beyond the vanilla tables. Modded state
++    /// ids can exceed the u16 range used in the generated vanilla runs.
++    Extension {
++        base: &'static Remap,
++        remote: i32,
++        local: i32,
++    },
+     /// Runs `(from, to, length)`: ids `from..from + length` map to `to..to + length`. `up` goes from the older
+     /// version to the pinned one, `down` back. An id in no run has no entry on the other side.
+     Runs {
+@@ -35,6 +42,17 @@ impl Remap {
+     pub fn up(self, id: i32) -> Option<i32> {
+         match self {
+             Self::Same => Some(id),
++            Self::Extension {
++                base,
++                remote,
++                local,
++            } => {
++                if id == remote {
++                    Some(local)
++                } else {
++                    base.up(id)
++                }
++            }
+             Self::Runs { up, .. } => lookup(up, id),
+         }
+     }
+@@ -42,6 +60,17 @@ impl Remap {
+     pub fn down(self, id: i32) -> Option<i32> {
+         match self {
+             Self::Same => Some(id),
++            Self::Extension {
++                base,
++                remote,
++                local,
++            } => {
++                if id == local {
++                    Some(remote)
++                } else {
++                    base.down(id)
++                }
++            }
+             Self::Runs { down, .. } => lookup(down, id),
+         }
+     }

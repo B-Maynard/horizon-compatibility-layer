@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Run Auroral's own recipes on stock and as unchanged resources in Horizon."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import tempfile
+
+from neo_profile import profile
+from pack_files import PACK, auroral_jar
+from recipes import install
+from smoke import Server, configure, free_port, wait_ticks, work
+
+
+def check(server, condition, marker):
+    server.console(f"execute {condition} run say {marker}")
+    server.wait_for(r"\[Server\] " + marker + "$", timeout=15)
+
+
+def craft(server, x, ice, marker):
+    server.console(f"setblock {x} 100 5 air")
+    server.console(f"setblock {x} 100 3 chest[facing=south]")
+    server.console(f"setblock {x} 100 4 crafter[orientation=north_up]")
+    for slot in range(9):
+        if slot == 4 and not ice:
+            continue
+        item = "water_bucket" if slot == 4 else "snowball"
+        server.console(f"item replace block {x} 100 4 container.{slot} with minecraft:{item}")
+    server.console(f"setblock {x} 100 5 redstone_block")
+    wait_ticks(server, 15)
+    for z in (3, 4):
+        server.console(f"data get block {x} 100 {z} Items")
+    check(server, f"unless data block {x} 100 4 Items[]", marker + "-consumed")
+    verify(server, x, ice, marker)
+
+
+def verify(server, x, ice, marker):
+    for item, count in ([("ice", 8), ("bucket", 1)] if ice else [("snow_block", 1)]):
+        check(server, f'if data block {x} 100 3 Items[{{id:"minecraft:{item}",count:{count}}}]',
+              marker + "-" + item)
+    extra = 2 if ice else 1
+    check(server, f"unless data block {x} 100 3 Items[{extra}]", marker + "-no-extra")
+
+
+def run(case, root, jar, pin):
+    game = root / case
+    game.mkdir()
+    configure(game, free_port())
+    if case == "stock":
+        pins = profile("26.1.2")
+        (game / "libraries").symlink_to(work / pins["NEO_DIR"] / "libraries")
+        (game / "mods").mkdir()
+        shutil.copyfile(jar, game / "mods" / pin["name"])
+        command = [Path(os.environ["JAVA_HOME"]) / "bin/java", "-XX:TieredStopAtLevel=1", "-Xmx1500m",
+                   f'@libraries/net/neoforged/neoforge/{pins["NEOFORGE"]}/unix_args.txt', "--nogui"]
+    else:
+        install(jar, pin["recipes"], work / "resources", game / "world")
+        command = [work / "engine-bin/horizon-engine", "--resources", work / "resources", "--dedicated", "--nogui"]
+    for phase in ("create", "restart"):
+        server = Server(command, game, f"{case}-{phase}")
+        try:
+            server.wait_for(r"Done \(", timeout=300)
+            server.console("forceload add 0 0 15 15")
+            wait_ticks(server, 60)
+            if phase == "create":
+                craft(server, 4, True, "first-ice")
+                craft(server, 6, False, "first-snow")
+            else:
+                verify(server, 4, True, "restored-ice")
+                verify(server, 6, False, "restored-snow")
+                craft(server, 8, True, "second-ice")
+            server.console("save-all flush")
+            server.wait_for("Saved the game", timeout=90)
+        finally:
+            server.stop()
+        if server.process.returncode:
+            raise RuntimeError(server.log_path)
+        print(case, phase, "passed", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", choices=("stock", "horizon"))
+    args = parser.parse_args()
+    pin = PACK["recipe_probe"]
+    jar = auroral_jar()
+    root = Path(tempfile.mkdtemp(prefix="recipes-", dir=work))
+    print(root, flush=True)
+    for case in ("stock", "horizon"):
+        if args.only is None or args.only == case:
+            run(case, root, jar, pin)

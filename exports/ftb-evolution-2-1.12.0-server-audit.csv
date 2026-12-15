@@ -1,0 +1,405 @@
+﻿JAR,Mod IDs,Unmapped direct calls,Direct event references,Mixin configs,Declared required dependencies (both or server),Metadata note,SHA-256
+26.1.2-neoforge-Thunder Relics-1.4.jar,thunderrelics,,,,geckolib | minecraft | neoforge,,f3a92f3c1964ea1e575943cd8421930cef286df7bf65508b6531173387649658
+AE2NetworkAnalyzer-26.1-1.0.1-neoforge.jar,ae2netanalyser,,,mixins.networkanalyser.json,,,44f777a8eada52ad3cf700ece0444d7cf61d2330422ccaf51d5d20ea74cc6297
+ATi Structures V1.4.7.jar,mr_ati_structuresfabricforge,,,,,,30aede1a34cb8f4b8416d97d58f72616175ad4a91eeb9171a39f90be1054249c
+AdvancedAE-26.1.7.jar,advanced_ae,,,mixins.aae.json,ae2 | ae2addonlib | geckolib | minecraft | neoforge,,fae810b62ecd1746ab9b74ba6e0b5242ab7c0e92d291704e4ea755c83230b233
+AdvancedCoreInfo-neoforge-26.1.2-1.6.0.jar,aci,,,,minecraft | neoforge,,1a0bf9b6eae6fd97060c13b13988e8cd3cb2b4be4a7f936993c704659e748889
+AdvancedLootInfo-neoforge-26.1.2-2.6.0.jar,ali,,,ali.mixins.json | ali.neoforge.mixins.json | ali.lootjs.mixins.json,aci | minecraft | neoforge,,f8995747af1934f9b7c47fa2107f84d0ce86b1af73f43127ae2507d51641484c
+Anima-1.0.3+Neoforge-26.1.2.jar,anima,BreakBlockEvent.getPlayer,BreakBlockEvent.<init> | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.isCanceled | BreakBlockEvent.setCanceled,anima.mixins.json,minecraft | modonomicon | neoforge,,8ce75011032335cf0a2c22f240e06423faac07276b1af11d3455d5fc880f6651
+Apotheosis-26.1.2-9.1.0.jar,apotheosis,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled,apotheosis.mixins.json,apothic_attributes | minecraft | neoforge | placebo,,e350c6461741469b8a04116f731fdad7a8117e1f2908f484ecefc283dba73926
+ApothicAttributes-26.1.2-3.1.0.jar,apothic_attributes,,,apothic_attributes.mixins.json,minecraft | neoforge | placebo,,373fbbb5fa11d2ec33d4ae774fcce33d3dbdc8f46d868f12dff3faa7fc53e52e
+ApothicEnchanting-26.1.2-2.1.0.jar,apothic_enchanting,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled,apothic_enchanting.mixins.json,apothic_attributes | minecraft | neoforge | placebo,,658c90ce6b450697abd44dbd87345d96508efc3308000d761b2053f4f6784262
+ApothicSpawners-26.1.2-2.0.1.jar,apothic_spawners,,,apothic_spawners.mixins.json,minecraft | neoforge | placebo,,88c439394770c23c31d664503696b98e7ac31ab3c0e16919e4a42e0053a8c196
+Applied-Replicatics-26.1-1.0.2.jar,apprep,,,apprep.mixins.json,,,7b73fb09b0b0ee2b934b4fa2cbeecea6af7c0045e8d9c544ac6f7955900f45aa
+AppliedFlux-26.1-1.0.4-neoforge.jar,appflux,,,mixins.appflux.json,,,bde9550146204e5811f0abc07a5aa1d64753a43dd7c9219c0f01416e98cc2191
+ArmorPoser-neoforge-26.1.2-14.1.0.jar,armorposer,,,armorposer.neoforge.mixins.json,minecraft | neoforge,,83357e38fa49f4fedba412f0e9ed21fe90e3a8a6b22fae10afa87ad404a5e332
+AttributeFix-neoforge-MC26.1.2-26.1.2.3.jar,attributefix,,,attributefix.common.mixins.json | attributefix.neoforge.mixins.json,minecraft | neoforge | prickle,,04eaf6f70f74806ff2e93812ef8eb7c60ce9a18a8bed1140f059c6d507937c21
+Chunky-NeoForge-1.5.66.jar,chunky,,,chunky.mixins.json,minecraft | neoforge,,9f9303da0185fa0ae0e1d3f10a0f07b8d9e5a21e77931d4fc162dcc718a0ab4f
+Clumps-neoforge-26.1.2-26.1.2.1.jar,clumps,,,clumps.mixins.json,minecraft | neoforge,,7080b16dca245055244920f0ff08fe6929ab6a07fea13809d0ed2a6a119bd4d6
+ConstructionSticks-26.1.2-3.2.1.jar,constructionstick,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,,minecraft | neoforge,,339bd57ca029bcf4f64126976806adebf1ca656f96d2b7f2dea352fcc2db0cca
+CreativeCore_NEOFORGE_v2.14.16_mc26.1.2.jar,creativecore,,,creativecore.mixins.json | creativecore.forge.mixins.json,minecraft | neoforge,,db2596754d9b1ae49997d57030dafe0cad47b07e00a1314ff3522c553c14b5bc
+Cucumber-26.1.2-9.0.8.jar,cucumber,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,cucumber.mixins.json,minecraft | neoforge,,d357eb1f9aba950745329a17b483e0fa769af8477937e0e061a628ee8fc982da
+Decorativewoodenlattices 26.1.2 - v1.0 - NeoForge.jar,decorativewoodenlattices,,,,,,95e1a0a5bf93ced4839905931b2f7cd1b65ad28654232d5ee94144614a34f979
+DimStorage-26.1.2-10.0.2.jar,dimstorage,,,,edivadlib | minecraft | neoforge,,86d1b39c48c56444f691be512bbfd993f04f7315c8b06407f294f48e76ec2eb4
+DnT-ancient-city-overhaul-3.3 [NeoForge].jar,mr_dungeons_andtavernsancientcityoverhaul,,,,,,f3221d724cf6cbe2dc809210866964e80d364e206e4a179fd99ffa741d77a917
+DungeonCrawl-NeoForge-26.1-2.3.17.jar,dungeoncrawl,,,,minecraft | neoforge,,9e0e9ac002282eeabb48d7506d09a91acb11e931b92bf05dfb28d09e9f0a4787
+EclipseUI-neoforge-1.0.4+mc26.1.jar,eclipseui,,,,,,ddc6f54e80872b1b56764b0220d0b26c32ae2e2125e73a93b3acf9eed628fbd4
+EdivadLib-26.1.2-4.0.1.jar,edivadlib,,,,minecraft | neoforge,,b6e8d169d7f0154094e11336f7c6431ff517a8605d60f14e2e6af57e4c570cf3
+Emojiful-Neoforge-26.1.2-5.3.3.jar,emojiful,,,emojiful.mixins.json,,,a0d2020d9126df2652908db891ed29914fa531414f76b0b14c8ad782b35043cf
+Enderthing-26.1.2-1.10.3.jar,enderthing,,,enderthing.mixins.json,minecraft | neoforge,,a9699a924338800f328f731d7d73cddc09cb78dc6327fe08d49fdb83169b08f6
+ExoConfig-26.1.2-neoforge-0.3.6.jar,exoconfig,,,,minecraft | neoforge,,32b3f4ee3782555808548b26dae11ac507ed507b662b6d7f24e95c3267de4de7
+ExplorersCompass-26.1-3.3.0-neoforge.jar,explorerscompass,,,,minecraft | neoforge,,e6169781fa2692bf670f6fd0aab3cb53f049ed097290208b1552f7fcc73fd59e
+Explorify-v1.6.6.mod.jar,explorify,,,,minecraft,,76aa6b3392b316c8bbc9f8a5005818bb882ceb8a2762a5971fb2d96414521a77
+ExtendedAE-26.1-1.0.4-neoforge.jar,extendedae,,,mixins.extendedae.json,,,0201b58f5bdd33b2edffc786fbea7fbdbae06861f5beea1e6144ce4774e66e21
+ExtraStorage-26.1.2-6.1.0.jar,extrastorage,,,,edivadlib | minecraft | neoforge | refinedstorage,,85e7e836b4338e350d38516ababf02cdc1b085fc23ab9e93e455caf50f7a2a64
+FastFurnace-26.1.2-10.0.0.jar,fastfurnace,,,fastfurnace.mixins.json,minecraft | neoforge | placebo,,c3fa81c5725a9ea7d33f5e925e1d458df5f8cb21c4301cab0e1d551cd0fc95bc
+FastWorkbench-26.1.2-10.0.0.jar,fastbench,,,fastbench.mixins.json,minecraft | neoforge | placebo,,c5542f1ab607966bb6db55fa4b579f7798043ffb3e761a637390d129d929a4ac
+ForceCraft-26.1.2-7.0.9.jar,forcecraft,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.isCanceled,forcecraft.mixins.json,,,4caa7572583844a589690fbfd05b247d73af61cc24e1cbca26ba6c78002729a5
+FramedBlocks-11.4.0.jar,framedblocks,,,framedblocks.mixin.json,minecraft | neoforge,,ddda51c7d74cb298bf0e54e34a925c51ecb9f9a748bebf4508c2ca59ad70a351
+GatewaysToEternity-26.1.2-6.0.2.jar,gateways,,,gateways.mixins.json,apothic_attributes | minecraft | neoforge | placebo,,311b592b9c9d6679bf7ac13bcd305f7f29dd7ee5dbad073ecb764bb5d1674c5c
+GeOre-26.1.2-8.1.0.jar,geore,,,geore.mixins.json,,,bcfdf14ff8b35c2115894e8c80c61f9f715a603e9e92257c0e6efb408de284a5
+Glassential-renewed-26.1.2-5.0.2.jar,glassential,,,glassential.mixins.json,minecraft | neoforge,,51cefa3a5bc8146ba5b6d26732b508b8fb30880da426dc994e456473b9dafd51
+GlitchCore-neoforge-26.1.2-26.1.2.0.2.jar,glitchcore,,,glitchcore.mixins.json | glitchcore.neoforge.mixins.json,neoforge,,99504e70cff22886b1c3a29a46843d57571dbb2305360a828dd7b709cedde710
+Glodium-26.1-1.2-neoforge.jar,glodium,,,,,,522b6898cf76f3636cdd1b71ac55ce1eb7d0b47b793c5cb146374759b1d4a107
+HoloSigns-26.1-4.0.0.jar,holosigns,,,holosigns.mixins.json,minecraft | neoforge,,fa2e75a3e1b6da9eb670bb36c7131427e53ef380cd4bb4a357ebb917dfd7ce34
+HopoBetterUnderwaterRuins-[26.1]-1.2.7.jar,hopour,,,,,,a3dc8ec7c2e379e26da54df646d341dc11bd1cf3b6ab7384cda7e6c6bb6c8a78
+HorsingAround-26.1.2-0.3.5.jar,horsingaround,,,horsingaround.mixins.json,minecraft | neoforge,,25cdb105c705aa3476e50718afcf1f4375745496af8af8b773644d81a67efc99
+HostileNeuralNetworks-26.1.2-7.1.0.jar,hostilenetworks,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState,,minecraft | neoforge | placebo,,1e23219e205c2fa2170aaffc800ddf1d88af78ce5ae790a4d4de334857889979
+IceAndFireCE-2.2.2-26.1.2-neoforge.jar,iceandfire,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getState,iceandfire.mixins.json,jupiter | minecraft | neoforge | uranus,,6091d98fb50663dc35168babb1b8464acb9540f66afb19ba29ec6fd1ee96aa8e
+Iceberg-26.1.2-neoforge-1.4.1.2.jar,iceberg,,,iceberg.mixins.json | iceberg.neoforge.mixins.json,minecraft | neoforge,,78435ca80bb18b2d49c7e9fd53226ad457cc50227cf84c8837673e47fe2f97fc
+Incendium_26.1_v5.4.12.jar,incendium,,,,minecraft,,d537aeb61d7e3aa3ca18c158571f6809d3e3aecfb70de2939f92dbc7ab4844b1
+IronJetpacks-26.1.2-9.0.3.jar,ironjetpacks,,,,cucumber | minecraft | neoforge,,cf8df68bbde624ade6b47733c30c4b34faee1e6f26ead4220b77cf32de9b01f8
+Jade-mc26.1-NeoForge-26.1.12.jar,jade,,,jade.mixins.json,neoforge,,3cd0629abfbacfb90a32d10f8c613549cf2580926a0e267dc9ad6fadd301b502
+JustEnoughProfessions-neoforge-26.1.2-11.0.2.jar,justenoughprofessions,,,,,,b0103242eef5c20e802f8a46ce8f408032f859406aa0f329eed9105f9a419f12
+KotlinLangForge-2.20.1-k2.5.0-3.1-neoforge.jar,klf,,,,minecraft,,a0def0996a8f6db1ef4b569e744ed46e6f1d6c30c6749b537f2ae455a3030951
+MagnumTorch-v26.1.0-mc26.1.x-NeoForge.jar,magnumtorch,,,magnumtorch.common.mixins.json | magnumtorch.neoforge.mixins.json,,,83891fd855550f51869b3f558682866dac3c476b5198fd671a2ebd789c017c32
+MaxHealthFix-neoforge-MC26.1.2-26.1.2.3.jar,maxhealthfix,,,maxhealthfix.common.mixins.json | maxhealthfix.neoforge.mixins.json,minecraft | neoforge | prickle,,be097ef2e628d999ad43f8f93f904f348f39af1c902186bd299f413e5cadb0fa
+Measurements-neoforge-26.1-4.0.0.jar,measurements,,,,,,e72dadf160dce841d3c395138938eaee0ce09b9986bb7c1d5d3591c27752af11
+MoogsEndStructures-universal-1.21-2.1.1.jar,mes,,,,moogs_structures,,00726445a0b2aaa9ab61ac5fa8a165280a45a0e22f1d67898d0b4934614729d5
+MoogsNetherStructures-universal-1.21-3.1.1.jar,mns,,,,moogs_structures,,46e0506264bd66df1ec6fb031f75d6b7f4660ad5f874b5df446dc1a3beebe7f6
+MoogsSoaringStructures-universal-1.21-2.2.0.jar,mss,,,,moogs_structures,,2caca5b2dab3ea4541eb3207bab9d5efcc034e3bf7d89788fd95d7b582d24ed2
+MoogsStructureLib-neoforge-26.1.2-3.4.2.jar,moogs_structures,,,moogs_structures-neoforge.mixins.json | moogs_structures-common.mixins.json,minecraft | neoforge,,76534ab157aa32100fb985d41cb4dd5640a96dcfa8cd03e0762e7234e7511f5e
+MoogsTemplesReimagined-universal-1.21-2.0.4.jar,mtr,,,,moogs_structures,,a0c2d78808ad101d4e8c12945ce3b1465cad61296751be6bc2f86074c9480335
+MoogsVoyagerStructures-universal-1.21-5.1.3.jar,mvs,,,,moogs_structures,,07dba4e4d81bd342bf5000be19da1e5132a242d6c591da46e6d2e73aeebe5103
+MutantMonsters-v26.1.3-mc26.1.x-NeoForge.jar,mutantmonsters,,,mutantmonsters.common.mixins.json | mutantmonsters.neoforge.mixins.json,,,c8d4d69e7b732fdde76b6a5f595f280481f3c9494a31d8d032356812e1ea710e
+MysticalAgradditions-26.1.2-9.0.4.jar,mysticalagradditions,,,,cucumber | minecraft | mysticalagriculture | neoforge,,e40a36cd2efaca260d29cb78b5adb51610eabc26e130f1196936c00b122b2235
+MysticalAgriculture-26.1.2-9.0.11.jar,mysticalagriculture,,,,cucumber | minecraft | neoforge,,f611751c26ace5903a94354e1597403c0c0821f37d674e28c9101b9ff9800498
+MysticalAutomation-26.1.2-2.0.8.jar,mysticalautomation,,,,cucumber | minecraft | mysticalagriculture | neoforge,,70ee43e6d7e6f9a4284f80bf07ef11c19b9420dc25a15bb25c9ccc2222eb8b11
+MysticalCustomization-26.1.2-7.0.0.jar,mysticalcustomization,,,,cucumber | minecraft | mysticalagriculture | neoforge,,ea7f648450f980c1535a5b8d90105e0eff4eea4affbec827ffef61efc10d0814
+NaturesCompass-26.1-3.3.0-neoforge.jar,naturescompass,,,,minecraft | neoforge,,aa58cccc7c40230b75494d53fa21f008e0d76825c7881c5edbc59cf30abb79d5
+NeoSync-26.1.2-1.7.8.jar,neosync,,,neosync.mixins.json,minecraft | neoforge,,5d23306176733f12b381e8556676d0d6263992a2eff1e736f5cb001df23cb062
+Neoforge-ctov-26-1-4.0.1.jar,ctov,,,,lithostitched | minecraft | neoforge,,a2df4d3a3a013e9e142390c9c43985ffd1b65d363784fec50c05ff4c078248bb
+Nullscape_26.1.2_v1.2.20.jar,nullscape,,,,minecraft,,fcbf81f4a1e683242b269c1d09bf7cd274d58072ce5571c634cb8c5e8f6fe128
+OverflowingBars-v26.1.0-mc26.1.x-NeoForge.jar,overflowingbars,,,overflowingbars.common.mixins.json | overflowingbars.neoforge.mixins.json,,,10717bf55173e372900bec0e3bff4a7230be73a01ffe340d70a0f7d0e853b8b4
+Paraglider-neoforge-26.1.4.jar,paraglider,,,paraglider.mixins.json,minecraft,,4fb1a8a6627ceced7698db3d5d388da0d17dd85f26428fa54d4b5d9cbdd1e59d
+Placebo-26.1.2-10.0.2.jar,placebo,,,placebo.mixins.json,minecraft | neoforge,,a328ba5ec1b291e2afd87f42ad43491f55dcdd353ee757e96c2e02c3c0a34b3a
+PlayerAnimationLibMerged-1.2.10-mc.26.1.jar,player_animation_library,,,player_animation_library.mixins.json,minecraft | neoforge,,11c2717aa4780ad7e637dacb50213d8727ce11b715c6e6019a3c9b4e2d74961b
+Powah-7.0.4-alpha.jar,powah,,,,,,c91523449abef54d76f7f01ef6dd2b7ac7060524a49b524beb781617b7340fed
+PrickleMC-neoforge-MC26.1.2-26.1.2.6.jar,prickle,,,prickle.common.mixins.json | prickle.neoforge.mixins.json,minecraft | neoforge,,f77b6400f6181c51c8cc1db07f9dea63075fc1de3be4e5a6afd42b545f2b2e47
+RBMAddon26.1.2-beta3.jar,bmaddon,,,bmaddon.mixins.json,ae2 | minecraft | neoforge | neovitae,,ef13d58fb1b3e57cd39f5bce76ebff923ef9426f378d218c9d9b1f5f3ab873e7
+RainShield-26.1.2-2.0.0.jar,rainshield,,,rainshield.mixins.json,,,fd94d7c6c45f8ae00e8828724da43835e187e4e6aa57186de90e3dfb10129b96
+Replication-26.1.2-1.2.9.jar,replication,,,,minecraft | neoforge | titanium,,5531fc4b850bba82024cc8dc5e89abcceefcd8ff64096523e38759fc0cf237e6
+ResourcefulLib-4.0.2.jar,resourcefullib,,,resourcefullib.mixins.json,minecraft | neoforge,,54d3419ff1d05265d8a9cbc48f547e63f854e917c60fab8f91f59012b0b19d7f
+RootsClassic-26.1.2-1.6.7.jar,rootsclassic,,,,minecraft | neoforge,,1768b172c938de0aa457771e60af9286bcca754e083ebc96f8a229cfe2a95a0d
+ScannableReforged-MC26.1.2-neoforge-1.0.1.jar,scannable,,,scannable-common.mixins.json | scannable.mixins.json,minecraft | neoforge,,4e9c52fdc6f5389e0f29b42dfc63d883adcdd3cc4b83b89b178ab3a43e114491
+Searchables-neoforge-26.1.2-1.0.2.jar,searchables,,,searchables.mixins.json | searchables.neoforge.mixins.json,minecraft | neoforge,,85466d9b55239f5a13afcd41ec7eef816074427c5cd1080e740205ab8d7825b3
+SimpleTeleportersReforged-26.1.2-5.1.0.jar,simpleteleporters,,,,minecraft | neoforge,,c202472abcc1b556577f388780be9b74e0d11587912d20d127082b96c29b03f1
+Super Factory Manager (SFM)-MC26.1.2-4.34.0.jar,sfm,,,sfm.mixins.json,minecraft | neoforge,,cace8809600cea007dbe5c73dc04c2f780375547ec0717a1ec8c25d991140bf1
+TerraBlender-neoforge-26.1.2-26.1.2.0.3.jar,terrablender,,,terrablender.mixins.json | terrablender.neoforge.mixins.json,neoforge,,0628c8c33b270282b09a650f4ed51382d461d95170c9f017c5812027e261ac72
+Terralith_26.1_v2.6.1_Neoforge.jar,terralith,,,terralith.mixins.json,lithostitched,,19ed00bc37e5fd5c5a6bf49d797b729c4084a2d687c51f7976ceb3d4b6117fd9
+ToolBelt-26.1.2-2.9.5.jar,toolbelt,,,,minecraft | neoforge,,5df697905865a66f681c7c0f74cc4c44e5ed1b03c1a5bf64901b25d6e9c439e2
+TravelersTitles-26.1.2-NeoForge-6.1.0.jar,travelerstitles,,,travelerstitles.mixins.json,minecraft | neoforge | yungsapi,,e46e29ee4d767d975571b1b0bf7d3efc4a8d5c7c4191bf90d980e1515b9c9f67
+WhatTheBucket-neoforge-MC26.1.2-26.1.2.2.jar,whatthebucket,,,whatthebucket.common.mixins.json | whatthebucket.neoforge.mixins.json,minecraft | neoforge,,a72ae604537d8702fcc7912ed00179ab3024d63a541b33fa91834ec3afcccbed
+YungsApi-26.1.2-NeoForge-6.1.3.jar,yungsapi,,,yungsapi.mixins.json | yungsapi_neoforge.mixins.json,minecraft | neoforge,,cff0f38b3192bc0b1e89ab43a5d11bc26f10e3aafc40d7c1d5e8d20d59f7d683
+YungsBetterCaves-26.1.2-NeoForge-4.1.2.jar,bettercaves,,,bettercaves.mixins.json,minecraft | neoforge | yungsapi,,f4859891f880097b9f68164e3d10d251c037d9f6d1d9f72a9156bc5f9dc5a019
+YungsBetterMineshafts-26.1.2-NeoForge-6.1.1.jar,bettermineshafts,,,bettermineshafts.mixins.json,minecraft | neoforge | yungsapi,,76f4e7e2ff5ae35e408db09cc0536cffa83efa9ef50fbd5983072841093a6c70
+YungsBetterNetherFortresses-26.1.2-NeoForge-4.1.1.jar,betterfortresses,,,betterfortresses.mixins.json,minecraft | neoforge | yungsapi,,2b9b5d3cd9df59e16e8738ebcab117391a697fbb2dc131b4f15e17568783ff66
+YungsBetterStrongholds-26.1.2-NeoForge-6.1.1.jar,betterstrongholds,,,betterstrongholds.mixins.json,minecraft | neoforge | yungsapi,,86b970528f70e5fe019779a3c0ef6ddf07f476cd308640a675b1ea8514d9f22d
+YungsBridges-26.1.2-NeoForge-6.1.0.jar,yungsbridges,,,yungsbridges.mixins.json,minecraft | neoforge | yungsapi,,a384098b746bd4d9c3c35a59aa4cef7610b2c48959926bd39af224139f469f3f
+YungsCaveBiomes-26.1.2-NeoForge-4.1.1.jar,yungscavebiomes,,,yungscavebiomes.mixins.json | yungscavebiomes_neoforge.mixins.json,geckolib | minecraft | neoforge | terrablender | yungsapi,,2bff32a14a2945adaa6aa752a0fa1a9da3d410cebaf1fe1b354a9a7ba820412b
+YungsExtras-26.1.2-NeoForge-6.1.0.jar,yungsextras,,,,minecraft | neoforge | yungsapi,,be63723efcbe0050f5e04748e8a4a6359604a50b92d4fad51efa607e6a304687
+accelerated-decay-neoforge-26.1.2.4.jar,accelerateddecay,,,accelerateddecay.mixins.json,minecraft | neoforge,,581ec979c1f0665241de5a4611f9111c61b41d90141415b9bcae6363bd23a356
+adrenaline-26.1.2-1.0.2.jar,adrenaline,,,,minecraft | neoforge,,d03904ef9cca5d53ef4884e43ea9a720a3182fd8b6968e72fade768942cb9286
+ae2_pattern_restocker-neoforge-26.1-1.1.0.jar,ae2_pattern_restocker,,,ae2_pattern_restocker.mixins.json,ae2 | minecraft | neoforge,,7171dab90abec2102964749a62a192557886e04c993d6834226c71d0f72776c4
+ae2helpers-26.1.2-1.1.0.jar,ae2helpers,,,ae2helpers.mixins.json,ae2 | minecraft | neoforge,,764224138d6e0c36d60661960299dd5958911ffc6aab7df5d6a790908d1c2e25
+ae2importexportcard-26.1.2-2.3.1.jar,ae2importexportcard,,,ae2importexportcard.mixins.json,ae2 | minecraft | neoforge,,4edabdd02315bdc7bae73bf9ac122642e52ac0fc3f8c759642d5c2768a18d6a1
+ae2wtlib-26.1.3-beta.jar,ae2wtlib,,,ae2wtlib.mixins.json,,,a7e56cbe79045996d7eb2d783fe97285a0cc1cae4d4088f0c5eb2b23f1551a18
+agritechevolved-2.2.0.8-neoforge-mc26.1.2.jar,agritechevolved,,,,minecraft | neoforge,,9522adcfbb65241470c78e643d23e21903c841ad6e9db3246f16a028b746e0cb
+ancient_remnants-1.0.2.2-26.1.2.jar,ancient_remnants,,,,minecraft | neoforge,,38d155bb15493826b0772d8e22699843a4f7c7fa60c5563d41df3681d1bab113
+animal_pen-neoforge-26.1-2.5.2.jar,animal_pen,,,animal_pen.mixins.json | animal_pen-neoforge.mixins.json,minecraft | neoforge,,e2b66773b97548559dcf254f34c7fe3815ac38b62b5cf1585081274681921bd7
+animalgarden-alligatorgar-1.0.0-neoforge-26.1.1.8.jar,animalgarden_alligatorgar,,,,aquarius_libs,,40cf0ec0ba821d57c65b940ef2bc6f1a1f87878961ae3788fbd487214d632d6c
+animalgarden-bullshark-1.1.1-neoforge-26.1.1.10.jar,animalgarden_bullshark,,,,aquarius_libs,,e86ea3921af7702d04c0be2aec67ee04e6290006d60765c86aa79cbdee9905f4
+animalgarden-crocodile-1.1.0-neoforge-26.1.2.7.jar,animalgarden_crocodile,,,,aquarius_libs,,d2e5e9a86b544e2d1bfcaee95b4da1539095872e99cc31b774f15224060536be
+animalgarden-seaotter-1.1.1-neoforge-26.2.0.6.jar,animalgarden_seaotter,,,,aquarius_libs,,af53cf3d61643a76b2704aa6fba510ab7ce7e05ae77764e6a081cbfc0e72a5d9
+animusnv-26.1.2-5.2.22.jar,animusnv,BreakBlockEvent.getPlayer,BreakBlockEvent.<init> | BreakBlockEvent.getPlayer | BreakBlockEvent.isCanceled,animusnv.mixins.json | animusnv.ironsartifice.mixins.json,geckolib | minecraft | modonomicon | neoforge | neovitae,,a3e87247802cd18564ce82bd474644e2b94d7892e9335fe8d777b683f89a34fe
+another_config_manager-1.1.0.0.1-neoforge-26.1.2.jar,another_config_manager,,,another_config_manager.mixins.json,minecraft | neoforge,,747210b86719e572170ec7adae28fe1a355b6072739c5c4b3a03e2bbbadc0c0f
+apothic_compats-0.3.1.1.jar,apothic_compats,,,apothic_compats.mixins.json,apotheosis | minecraft | neoforge | placebo,,e3ca8338a9b0367a572cf7a006d4d8c4681b57c31d92a7b428da28494a54d2f2
+applied_oritech-1.0.9-26.1.2.jar,applied_oritech,,,applied_oritech.mixins.json,ae2 | minecraft | neoforge | oritech,,3b9a86e66822d165ba1d6d80e53f430b61d1244deded7de5a868299c37737690
+appliedcooking-7.2.0.jar,appliedcooking,,,,ae2 | balm | cookingforblockheads | minecraft | neoforge,,4b1c6b16180fd96a4fd82f6e9d0b023bc8afe36208b1ed4d18d15ca2328deb75
+appliedenergistics2-26.1.13-beta.jar,ae2,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,ae2.mixins.json,,,6474119c645a21f509da518845ab42bff84d496f80a86ce5e551d7a4745b4893
+aquariuslibs-1.2.0-neoforge-26.2.0.2.jar,aquarius_libs,,,,,,19a81eea5a2c67105712176062863579237c450ee0dbe791ee11f475a61d3171
+architectural-building-wand-1.3.2.jar,architectural_building_wand,,,architectural_building_wand.mixins.json,minecraft | neoforge,,684f2f84a48eb264208197ba99de42ced4c8b0f2a13911881b5730f3e497e232
+architectury-neoforge-20.2.19.jar,architectury,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,architectury.mixins.json | architectury-common.mixins.json,minecraft | neoforge,,f8d2f2a73ef2ed4c7e21c5b5e90826e9b3e6d8880c6f948db8c2ec6cdced3c1a
+armor_cosmetic-26.1.2-neoforge-26.1.2.78-1.1.8.jar,armor_cosmetic,,,armor_cosmetic.mixins.json,minecraft | neoforge,,3cfcad5a0dacca9fd44361963e117d39aa03f1649a54b01bc0b71ed836a38f91
+arsmagicalegacy-26.1.2-1.7.1.jar,arsmagicalegacy,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,arsmagicalegacy.mixins.json,geckolib | minecraft | neoforge | patchouli,,ec1385de7ed675830d308d4872467acfbd2c4c231eba85a7041b1a769d31b6c8
+artifacts-neoforge-15.1.3.jar,artifacts,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getState | BreakBlockEvent.isCanceled,artifacts.common.mixins.json | artifacts.neoforge.mixins.json,minecraft | neoforge,,9284f552b722637e6951d7d49723fb96f58c5a93f868d7ac58e9633be5a30209
+atlas_api-26.1.2-1.2.0.jar,atlas_api,,,,minecraft | neoforge,,45a412e0b202159580aac095dd818ee2716c9a15706e69c2403d8b01ee6b7b9e
+auroral-26.1.2-1.5.12.jar,auroral,,,,minecraft | neoforge,,7df0378c852ed868516710b5dbb7cb5033415393535763608c46631a08eb6a04
+baguettelib-26.1.2-NeoForge-2.0.7.jar,baguettelib,,,baguettelib.mixins.json | baguettelib.neoforge.mixins.json,minecraft | neoforge,,a7430f74b6d36ab6ce92a52e726f9d1c821f6e1dec9893021675258d6ec28e36
+balm-neoforge-26.1.2-26.1.2.15.jar,balm,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState,balm.mixins.json | balm.api.mixins.json | balm.neoforge.mixins.json,minecraft | neoforge,,0dbe6d1714ea60558e8ab978205b8b69b5b3cd0004eb455bcff8831234259d6e
+baubley-heart-canisters-26.1.2-1.9.0.jar,bhc,,,,curios | minecraft | neoforge,,5f2dcd52278f9c2f3dc8391a4830613abdde896d55d56c5cecd7d365bb8e0eef
+bblcore-26.1.2-12.6.12.jar,bblcore,,,bblcore.mixins.json,minecraft | neoforge,,d36258f401c07a19decd4cf9e41992c2bd1cf75f04583362c7c3accfadcac6c3
+beer-26.1.2-1.4.4.jar,beer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,beer.mixins.json,minecraft | neoforge,,d8c366d630ca22d96aeb5ca2a35355aae9d8c692270e6744800f9f13938c9b19
+belts-neoforge-2.0.0-exp1.jar,belts,,,belts.mixins.json,architectury | minecraft | neoforge,,bcb4f1ecc7210cd8b92cd5c729dea67ac4cf396642a9709f060e8a6e25153cd9
+better-advanced-tooltips-2601.1.0-build.11.jar,betteradvancedtooltips,,,betteradvancedtooltips.mixins.json,neoforge,,f47aa29dae8f2c0b2616b28590153bae19fa3b56833704e0fef595cd0f4e8374
+better-compatability-checker-neoforge-26.1.2.1.jar,bcc,,,bcc.mixins.json,minecraft | neoforge,,be909b6dcf0f41c3d7676a4777c71ee0b91feb66df6479abd716402dd65e49c9
+betterblockz-0.3.3-26.1.2-neoforge.jar,betterblockz,,,,minecraft | neoforge | z_core,,185bc465ab505612950393a4f9618f29fcb65401008264fbb0ca999a07d0ab5b
+buildinggadgets2-26.1.2.4.jar,buildinggadgets2,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,,minecraft | neoforge,,c1d4481d3691b0a23dc30ec8d440a30aa17fb03d21f512d956f51d1944f2558b
+cable_facades-26.1.2-NeoForge-2.1.4.jar,cable_facades,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.setCanceled,cable_facades.mixins.json | cable_facades.sodium.mixins.json | cable_facades.iris.mixins.json,minecraft | neoforge,,f9584091f2321378b910fbf9190f6a25f65ccc8e05569fbcf4b0d20bfa7e9d4f
+cabletiers-neoforge-26.1.2-1.0.3.jar,cabletiers,,,cabletiers.mixins.json,minecraft | refinedstorage,,9a14c886005b9f2476d56451c90ee126e787ed60e64c803e477ce744b4138829
+cakesticklib-1.20.1.jar,cakesticklib,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.setCanceled,cakesticklib.mixins.json,minecraft | neoforge,,f759d0c040605d0171b783d599b7e198e335538c20c395de37656b795237b63d
+carryon-neoforge-26.1.2-2.10.0.jar,carryon,BreakBlockEvent.getPlayer,BreakBlockEvent.<init> | BreakBlockEvent.getPlayer | BreakBlockEvent.isCanceled | BreakBlockEvent.setCanceled,carryon.mixins.json | carryon.neoforge.mixins.json,minecraft | neoforge,,bab11675ea202fef6c4c6ab7c3b3e9f13a5e097f9b5a7eab6c1636ffed14bfba
+carryonextend-neoforge-1.5.3-26.1.2.jar,carryonextend,,,carryonextend.mixins.json,architectury | carryon | minecraft | neoforge,,d2a924df0998d764cbec1059ed7fc8541ef99920f24c3401edb5e1b366e680f0
+cc-tweaked-26.1.2-forge-1.120.0.jar,computercraft,,,computercraft.mixins.json | computercraft-client.mixins.json,neoforge,,298265ac55a43aa3ea05f00af0b2e31805f2afb4757273cd1091ebc8c35f534d
+chisel-26.1.2.21.jar,chisel,,,chisel.mixins.json,ctm,,94fa99bb4cb5b0e869305cd2add12e5f25249069463693d895cf2146ab9d063e
+cleanswing-1.9-26.1.jar,cleanswing,,,,minecraft | neoforge,,b50ef5f161ab6ae18fc26c07a65d505a164309cd535029ea68911a787affc850
+clickadv-26.1-3.9.jar,clickadv,,,clickadv.mixins.json,cupboard | minecraft,,4c66e66932327f705974857f2d21f787808aaf2aabf340fec9e3170b832e8c6d
+cloth-config-26.1.154.jar,cloth_config,,,,neoforge,,d9147c8549fedad478bd18e2ddeef172ef290a081f80bd4d242d54e027ecd9d8
+collapsible_groups-neoforge-26.1.2-2.0.0-beta6.jar,collapsible_groups,,,collapsible_groups.mixins.json | collapsible_groups.neoforge.mixins.json,minecraft | neoforge,,26bcaa7b54348efd148a732f04cd6ec115ce1a5570a9a4c149c5bd62de64b2aa
+collective-26.1.2-8.88.jar,collective,BreakBlockEvent.getLevel,BreakBlockEvent.getLevel | BreakBlockEvent.getPos | BreakBlockEvent.isCanceled,collective_neoforge.mixins.json,minecraft,,fa89467a6ac887215b90b4023f57b02e33fefc37a4ae0fcf32b397ad8d66f61d
+colorblindness-neoforge-26.1-5.0.0.2.jar,colorblindness,,,,minecraft | neoforge,,925d322fb10f233a8df36da76bb14befe9838789f2fb4a78c98d40ebf59658f9
+colossal_reactors-2.6.0.1.2-neoforge-26.1.2.jar,colossal_reactors,BreakBlockEvent.getLevel,BreakBlockEvent.getLevel | BreakBlockEvent.getPos,,another_config_manager | iska_lib | minecraft | neoforge,,a4928c4fba28c84fb36690ba481b4a91c737a2d71f05a872dd570bcff428b483
+combat_roll-neoforge-3.0.1+26.1.2.jar,combat_roll,,,combat_roll.mixins.json,cloth_config | minecraft | neoforge | player_animation_library,,562efb502d22833ac0dec2f3c01210a6d08d76c8fc34987f6d3ddf1597a51ff6
+comforts-neoforge-15.0.0+26.1.2.jar,comforts,,,comforts.mixins.json,minecraft | neoforge,,23b7a63b3729dc590174ca0ca5740c22ddc93718ead6fa579a921d3e7fa5ac83
+commoncapabilities-26.1.2-neoforge-2.11.8.jar,commoncapabilities,,,,cyclopscore | minecraft | neoforge,,c5b519d0f4ebe00bcfbf7641ddd56871967d1fb8c915f9644aee355ad3879419
+compressium-26.1.2.1.jar,compressium,,,,minecraft | neoforge,,aeb0ce367d24fa7610371139820d5a71a0270637a4436f83a2d7aed4fa0f64ed
+configured-neoforge-26.1.2-2.7.5.jar,configured,,,,minecraft | neoforge,,2cdba40e2b06429a5b705c5aa7e54aaac466325b62bad34ad8eed76cee17e8ff
+configureddefaults-v26.1.1-mc26.1.x+neoforge.jar,configureddefaults,,,configureddefaults.common.mixins.json | configureddefaults.neoforge.mixins.json,,,6726c086faee47ce04859958141ada2a1d9be29f6bd3760f930c94bc2862d969
+connectedglass-1.1.14-neoforge-mc26.1.jar,connectedglass,,,connectedglass.mixins.json,minecraft | neoforge | supermartijn642corelib,,aabeee7f40a7118f25a343480534c2614665d1cdc09890054e6d1eb785965b1c
+context-matters-0.9.1.jar,context_matters,,,META-INF/context_matters.mixins.json,minecraft | neoforge,,16fbfe9cd32ef8e13fccfe9982e776579d58fb2576e82aca480c83baf136ba75
+cookingforblockheads-neoforge-26.1.2-26.1.2.7.jar,cookingforblockheads,,,cookingforblockheads.mixins.json | cookingforblockheads.neoforge.mixins.json,balm | minecraft | neoforge,,a8b3aeb1d7f45d0933270036dcd62aa7e848b0afd9a7c0e934ebeda42f1af494
+crafting_on_a_stick-neoforge-26.1-1.1.jar,crafting_on_a_stick,,,crafting_on_a_stick.mixins.json | crafting_on_a_stick.neoforge.mixins.json,minecraft | neoforge,,9dca3e70948d916cc3aa3f0dad78601158459022a657d30efeb0a805af97ca74
+craftingtweaks-neoforge-26.1.2-26.1.2.4.jar,craftingtweaks,,,craftingtweaks.mixins.json | craftingtweaks.neoforge.mixins.json,balm | minecraft | neoforge,,b6aa1768121e7957b46e47d5cfca359b41840bb7a0fbcce86bf1b4a6c303a7f8
+crashutilities-10.0.1.jar,crashutilities,,,,,,a4b074d5cacfd0e65eb002c7d6dcf1bdced4374c9af377fd14e83260248a910d
+crawl-mc26.1.2-neoforge-0.15.0.jar,crawl,,,crawl.mixins.json | crawl.client.mixins.json | crawl.compat.nea.mixins.json | crawl.compat.fpm.mixins.json,minecraft | neoforge,,8437fabbe8e32985e24a4ab204dd2922f1aab165468808fd789450d3a305b769
+crystalix-4.1.1+26.1.2.jar,crystalix,,,crystalix.mixins.json,minecraft | neoforge,,3e3de9584755977d30a1647e5aecdd33220fa07b53533917e3a11a578cda54c9
+ctm-26.1.2.14.jar,ctm,,,,,,12c7470d61d6ade5fb4ef64f26dcf9068f183ce9739bf2e3647ff8857b8fb88b
+cupboard-26.1-4.1.jar,cupboard,,,cupboard.mixins.json,minecraft,,ad4317f0ca53e3c88503a413715aaa1c9ae6a4cec0a81fc74e31da5a7d49a521
+curios-neoforge-15.0.0+26.1.2.jar,curios,,,curios.mixins.json,minecraft | neoforge,,ea1e92cd9dbfb93d2d363e2aced406a1749a4ed3e47bf06cce463903a99fd267
+cyclopscore-26.1.2-neoforge-1.31.6.jar,cyclopscore,,,mixins.cyclopscore.json,minecraft | neoforge,,5330e0d1b53aa29aa8310e04ef316d15ef034ccb81980ed2766018c848d6bc22
+dankstorage-neoforge-26.1.2-2.jar,dankstorage,,,dankstorage.mixins.json | dankstorage.neoforge.mixins.json,minecraft | neoforge,,43425188398e285b372f7977aa66945b15dc3bb35290d1df9e9698bc06cfdaef
+decorz-0.1.1-26.1.2-neoforge.jar,decorz,,,,betterblockz | minecraft | neoforge | z_core,,67122dbdf3c68cf7c5bd54f7d81ebe6de44372563b49d0a16d25e82fbb7dc949
+default-server-properties-neoforge-26.1.0.2.jar,dsp,,,dsp-common.mixins.json,minecraft | neoforge,,06c2fd533ae1ba096d08728c1af8038fefcb3022d2eec80349df09bda224a843
+deimos-26.1.2-neoforge-2.8.jar,deimos,,,deimos.mixins.json | deimos.neoforge.mixins.json,minecraft | neoforge,,fe22d28ec7bf2b6efafc1fc5f2cd03050491713dc83bf608f416f93957715cd1
+dimenergy-26.1.2-1.1.0.jar,dimenergy,,,dimenergy.mixins.json,minecraft | neoforge,,af0e7c6dac0354baccebb161392985c8208c8b1c7ead91af5ba849aa0828d83f
+dimresources-26.1.2-1.0.10.jar,dimresources,,,,bblcore | minecraft | neoforge,,168bb9cc6958e7482a141b29647f1754e48f1c92f7287a929742c8a97c8a3242
+directorscamera-26.1.2-1.0.2.jar,directorscamera,,,directorscamera.mixins.json,minecraft | neoforge,,63e3b857239fba82cdb3fe233eaa76218d7c100e014a544294463fb5766dd2bf
+doubledoors-26.1.2-7.5.jar,doubledoors,,,doubledoors_neoforge.mixins.json,collective | minecraft,,8f83a15b29a71caff4f14470d83f5ab4e99344640d0a16696f67335fdcdfb4e3
+dragon-egg-respawns-v2.0.0.jar,dragon_egg_respawns,,,,,,ccd5c59505da809c50afc6c838a518dbf8efc5204fafb8f9a3a1d6df8554675f
+drones-neoforge-26.1.2-1.3.2.jar,drones,,,drones.mixins.json,architectury | minecraft | neoforge,,4f9cf6de0a80b59a173788421307d18c8a7ab12f595a889032a972dbcc8df25a
+easy-piglins-neoforge-1.1.7+26.1.2.jar,easy_piglins,,,,minecraft | neoforge,,d1106966cc5c9a8903979ef1f216341883a0ea61b63d6e5e28ef477b32d775c0
+easy-villagers-neoforge-1.1.42+26.1.2.jar,easy_villagers,,,,minecraft | neoforge,,6c8c0e0caf6931d1eee09d92656a971f03a920627e83fbf2f090779263b15c5f
+easy_npc-neoforge-26.1.2-7.21.0.jar,easy_npc,,,easy_npc.neoforge.mixins.json,minecraft | neoforge,,473e8238f415cf125214e0f4eb9725e1715e59fbee35d055bebe61c17dc428a7
+eccentrictome-1.2.1.jar,eccentrictome,,,,minecraft | neoforge,,c2e40a8f7541aefdca3aaac0d2dd9ae71de95e19857ac9a1baba87c953082e42
+elevatorid-neoforge-26.1.2-1.16.4.jar,elevatorid,,,elevatorid.mixins.json,minecraft | neoforge,,f5bf0b648292f35e8e8f99e58aff4507332f37e0c49f75a69adfcf16e7c1d3bb
+enderio-9.0.7-alpha.jar,enderio,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled,enderio.mixins.json,endercore | minecraft | neoforge,,8fdf5fa27ea709845a337965cfb3cd0a0bb7c8d19976ea514c5a3dee06a3a477
+enderio_conduit_opt-1.0.2-26.1.2.jar,enderio_conduit_opt,,,mixins.enderio_conduit_opt.json,enderio | minecraft | neoforge,,3d71a556338e57aab8ea3a9160af152e9646996a0c354ddd698949c6124b2f5f
+enderio_evolution-4.1.1-NeoForge-26.1.2.jar,enderio_evolution,,,mixins.enderio_evolution.json,enderio | enderio_conduit_opt | minecraft | neoforge,,f3c8b9c36924bae9d181ce1c723273fdd3aa5cc42f08b86d67d04bcf9fd08f95
+energizedpower-3.0.11-26.1.x-neoforge.jar,energizedpower,,,energizedpower.mixins.json,minecraft | neoforge,,bb8e58b5f98208f7bcd53de0a599d041bb49acc5d7f4f5aa050f383112431954
+energymeter-neoforge-26.1.2-0.6.0.jar,energymeter,,,energymeter.mixins.json,,,88847909c0a26d6bb1b21ebbe6cc86b2fda54978f53362f00e845db19d22302f
+entangled-1.3.21-neoforge-mc26.1.jar,entangled,,,entangled.mixins.json,minecraft | neoforge | supermartijn642configlib | supermartijn642corelib,,a236d137db1857aebe168218c11e53c117f9c8514b385efc0dcafbca1a1a4e3d
+evilcraft-26.1.2-neoforge-1.2.113.jar,evilcraft | evilcraftcompat,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.isCanceled | BreakBlockEvent.setCanceled,,cyclopscore | evilcraft | minecraft | neoforge,,f0f10e45c8508e15bc51c08657a7611d013962a30c56aa22545c339c9384fefe
+fancytabsections-6.2-NEOFORGE-26.1.2.jar,fancytabsections,,,fancytabsections.mixins.json,minecraft | neoforge,,ff54e11ab5c5698f46541251ed26a64c016a6f8d058b013ef8d945f13c6750ba
+farmingforblockheads-neoforge-26.1.2-26.1.2.6.jar,farmingforblockheads,,,farmingforblockheads.mixins.json | farmingforblockheads.neoforge.mixins.json,balm | minecraft | neoforge,,5d73bd854faa760f84214ac961fa01feb48985b29fa558b13e1830f7261c0d4a
+ferritecore-9.0.0-neoforge.jar,ferritecore,,,ferritecore.fastmap.mixin.json | ferritecore.blockstatecache.mixin.json | ferritecore.threaddetec.mixin.json | ferritecore.accessors.mixin.json | ferritecore.datacomponents.mixin.json,minecraft | neoforge,,a3292dadb1caf7ad220d3a4b68abff2ad58592ddd372160f9cf66c57d159b539
+fertilization-neoforge-26.1.2-26.1.2.3.jar,fertilization,,,fertilization.mixins.json | fertilization.neoforge.mixins.json,balm | minecraft | neoforge,,108b3ce47977e2405176926cd3d7e904aa7a10b1ddeadb813e5488308b3abc72
+flatbedrock-neoforge-99.0.0.jar,flatbedrock,,,flatbedrock-common.mixins.json,minecraft | neoforge,,390a79211cb15ec80f092c11b980a415e35150ccbd347dbc65af0ec5b9df1139
+flickerfix-26.1-7.0.0.jar,flickerfix,,,flickerfix.mixins.json,minecraft | neoforge,,3743715e4d7f6303c258b1f81bbd621e88a3f6bb45591284543063c35ccf3f12
+flopper-26.1.2-neoforge-1.1.10.jar,flopper,,,,cyclopscore | minecraft | neoforge,,4ac9245864481a8040bbf23b497da4191a70c1981bc68518fca583a5c962ed87
+forgeendertech-26.1.0.0-neoforge-26.1.2-build.0046.jar,forgeendertech,,,forgeendertech.mixins.json,minecraft | neoforge,,e5a5ce717d4f26b81bb10a6f66e0496d1704d135bf8572a2f89d62db032ae6bb
+fragmentum-neoforge-26.1-4.1.0.jar,fragmentum,,,fragmentum.mixins.json | fragmentum.neoforge.mixins.json,minecraft | neoforge,,2160866310e4fb0e850b61d5c75de4563b40d365dc40f0598f43acb37443a073
+framework-neoforge-26.1.2-0.13.23.jar,framework,,,framework.common.mixins.json,minecraft | neoforge,,5c5a51df7236e456fe5e62c757839e3e13a34c8ba96c306139114f1a4b7a8b71
+frostbear-neoforge-26.1.2-2.0.0.jar,frostbear,,,frostbear.mixins.json | frostbear.client.mixins.json,minecraft | neoforge,,903925d66282f900bc0054a0ae966c58156e355191496b2e9b6d7a084be4abb9
+ftb-armory-26.1.2.12.jar,ftbarmory,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,ftbarmory.mixins.json,geckolib | minecraft | neoforge,,948efab4faa763e721454d1237db7a5b90e2bc37afc364a94fb1e6ed67f14539
+ftb-backups-3-26.1.2.3.jar,ftbbackups3,,,ftbbackups3.mixins.json,ftblibrary | minecraft | neoforge,,7d46d4c28fab02d6189c7d2e072db87ab340a4c36cc2cb74a3d28a84b43dd408
+ftb-chunks-neoforge-26.1.2.11.jar,ftbchunks,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,ftbchunks-common.mixins.json,ftblibrary | ftbteams | minecraft | neoforge,,ea857d1125e13252f8ccf0130fc6b68ed471369d5186c1d2d5ff88f070999a73
+ftb-echoes-26.1.2.4.jar,ftbechoes,,,,ftblibrary | ftbteams | neoforge,,813612408413c71f51ced607b862f8e5d3ee09551d550c2668ba5c836d4d329a
+ftb-essentials-neoforge-26.1.2.5.jar,ftbessentials,,,ftbessentials-common.mixins.json,ftblibrary | minecraft | neoforge,,6c7d1c092177b95279a51b1d86e6954b24f0e5a5db024e77fce56e5b38c886db
+ftb-evolution-companion-26.1.2.33.jar,ftbevolutioncompanion,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState,ftbevolutioncompanion.mixins.json,curios | ftblibrary | ftbquests | geckolib | iceandfire | minecraft | neoforge,,755a5ee50410c57b1571f09640c05aff3f9dc38d8647e309fa2504c53bbce81d
+ftb-ez-crystals-26.1.2.1.jar,ftbezcrystals,,,,minecraft | neoforge,,d74a5322086805974e8e3665d158aa6f9b921d4e075f6669fb4a2e56bc5a4c0b
+ftb-filter-system-neoforge-26.1.2.3.jar,ftbfiltersystem,,,,ftblibrary | minecraft | neoforge,,0a6b66e7acd3be64f90d373ebb540aa3dd049b8b39f046b1a61d1128225d79c4
+ftb-industrial-contraptions-26.1.2.20.jar,ftbic,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.isCanceled | BreakBlockEvent.setCanceled,ftbic.mixins.json,minecraft | neoforge,,b705ab76b4396b7727bc7022a51862869a948c9063b73f1d96f16fc878cfe306
+ftb-library-neoforge-26.1.2.12.jar,ftblibrary,,,ftblibrary-common.mixins.json,minecraft | neoforge,,0a2002c9bb138fc4a68b0acd77c2092f33ecdaff89edc8aa6ae4f36540e24320
+ftb-materials-26.1.2.6.jar,ftbmaterials,,,ftbmaterials.mixins.json,ftblibrary | minecraft | neoforge,,b74dd7ab9eb15e7a70cb163fd8dc6d76312bd0439555722485ad2cf6e5fe61d4
+ftb-obsidian-26.1.2.2.jar,ftbobsidian,,,ftbobsidian.mixins.json,ftblibrary | neoforge,,8ccd73419a14d11d7be442f032a76539bf9ec3ed823a790f9c12e4fa581c9365
+ftb-pack-companion-26.1.2.8.jar,ftbpc,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState,ftbpc.mixins.json,ftblibrary | minecraft | neoforge,,81dcf9f9b8f585daebe572d8f80c0940ae5dd736d46ab18968f31b172ab02619
+ftb-quests-neoforge-26.1.2.10.jar,ftbquests,,,ftbquests-common.mixins.json,ftblibrary | ftbteams | minecraft | neoforge,,bc4901beef6d016e00beb9c1ca4915098866c8cab035901534c36439360d9da4
+ftb-ranks-neoforge-26.1.2.4.jar,ftbranks,,,ftbranks-common.mixins.json,ftblibrary | minecraft | neoforge,,1ce0bc64fb6c94cb8058618ed47dad7419d03f68c332150bf55b30741b47b019
+ftb-teams-neoforge-26.1.2.5.jar,ftbteams,,,,ftblibrary | minecraft | neoforge,,7df9f8c3f38a7e307d8706514c1780bc7bee274097805c7e6de199d48db102eb
+ftb-ultimine-neoforge-26.1.2.7.jar,ftbultimine,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,ftbultimine-common.mixins.json,ftblibrary | minecraft | neoforge,,70bff4fe35bfb008605bd180fc7658068e62d25deaacee37b36f319840ec0943
+ftb-xmod-compat-neoforge-26.1.2.6.jar,ftbxmodcompat,,,ftbxmodcompat-common.mixins.json,ftblibrary | minecraft | neoforge,,d065e419e29d5780d0cdc2b4de0be6f0c65ff6b1d9bff87fe7715b050d603848
+ftboceanmobs-26.1.2.1.jar,ftboceanmobs,,,mixins.ftboceanmobs.json,geckolib | minecraft | neoforge,,d941db7dfbd9b3fe2da0d62729102a0f95f4032a047cee64ab075a94fc2f8b2f
+functionalstorage-26.1.2-1.6.5.jar,functionalstorage,,,,minecraft | neoforge | titanium,,01bef01994c995cd2448af4000ce9b90e53a561e38f4ed37848719b49a58e7e5
+fusion-1.3.16-neoforge-mc26.1.jar,fusion,,,fusion.mixins.json,minecraft | neoforge,,39894deae0c8fae5ff3b28cf87e1578335017da8b6892b50198e5580e1ad33c7
+fzzy_config-0.7.7+26.1+neoforge.jar,fzzy_config,,,,,,1cae023c36e8b557b1b759366e44b423511e8918f3c9b4fe91566c688b7445d7
+geckolib-neoforge-26.1.2-5.5.3.jar,geckolib,,,geckolib.mixins.json,minecraft | neoforge,,89ff84f7c76b468e609d09553d8e7e197bb2be902af204319d88ccf6b3a184c9
+getittogetherdrops-neoforge-26.1.1-1.5.jar,getittogetherdrops,,,getittogetherdrops.mixins.json,minecraft | neoforge,,fc9c0b5ca81feb7a2c6f92fecbad0bf42f6d3b11c5d24ff3d1a2648457413d07
+goblintraders-neoforge-26.1.2-1.12.0.jar,goblintraders,,,goblintraders.common.mixins.json,framework | minecraft | neoforge,,5b03f0c69aa33b0afc7dcdc2e3ef10ee8ed5b4275bd2b78ee74945b6ea1ce376
+graveless-neoforge-26.1.2-1.4.3.jar,graveless,,,,minecraft | neoforge,,3bdfc3b89d328e4d2c443861fe7fab9a15b6cceab267f490fb9dd73d4980e237
+growthacceleratortiers-2.0.0+26.1.2.jar,growthacceleratortiers,,,growthacceleratortiers.mixins.json,ae2 | minecraft | neoforge,,3cc8dfbc7e6e37c5c627513fd7ec699f0e0860f26543dff0d4ad06a0ef4f61a6
+guideme-26.1.17-beta.jar,guideme,,,guideme.mixins.json | guideme.optional.mixins.json,,,613a11017cb843e424d5021161d21adff955de26dde508c126933c7a5d53ced0
+hatsneoforge-26.1-1.2.0.jar,hats,,,hats.mixins.json,minecraft | neoforge,,66d3d1ec99b8becd4e4b182091558c5e0841e2d348bc0584ab5433dff9132557
+hephaestus-neoforge-26.1.2-1.0.22.jar,hephaestus,,,,minecraft | neoforge,,4db23738e99506deedb1a814402aa230c5997422bb8c3355d37c2eeab774d7aa
+hephaestus_tools-neoforge-26.1.2-1.0.14.jar,hephaestus_tools,,BreakBlockEvent.isCanceled,hephaestus_tools.mixins.json,minecraft | neoforge,,466b03a854231e0839577de91e182baf008e55592307e1861a3a19f64c879be2
+horsepowered-26.1.2-3.11.12.jar,horsepowered,,,,minecraft | neoforge,,3a8d05a3111fe6511688bac628cfb612543c5184b5eebe9fb5f2801ba1921a22
+huge-structure-blocks-neoforge-1.1.9.jar,hugestructureblocks,,,hugestructureblocks.mixins.json,minecraft | neoforge,,ef58fbb700a95ed37490225cebd33c14a3e0b9ac1f3b03a1e90f47d2196ff622
+imfast-NEOFORGE-26.1.2-1.0.3.jar,imfast,,,imfast.mixins.json,minecraft | neoforge,,62ae3f4d323e658e88a6ebd274302e7d6adc8d4a331ff60227ba37db1ff9a718
+infinitystorage-26.1.2-2.0.4.jar,infinitystorage,,,,bblcore | minecraft | neoforge,,e9c0ea205cc1f741e2998863e552f38084961401b2e0febc0756f8fc518e2db8
+integrateddynamics-26.1.2-neoforge-1.37.1.jar,integrateddynamics | integrateddynamicscompat,,,mixins.integrateddynamics.json,commoncapabilities | cyclopscore | integrateddynamics | minecraft | neoforge,,51168d208584eeacccbe0c732ed0b8127222f2e658ef24fc2df114026b85f174
+integratedterminals-26.1.2-neoforge-1.11.3.jar,integratedterminals | integratedterminalscompat,,,,commoncapabilities | cyclopscore | integrateddynamics | integratedterminals | minecraft | neoforge,,6ba8dcc25d449fbc841a75c23f95ca62a7125cc160dc7bd69005f1d2ea98a413
+integratedtunnels-26.1.2-neoforge-1.13.3.jar,integratedtunnels | integratedtunnelscompat,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,,commoncapabilities | cyclopscore | integrateddynamics | integratedtunnels | minecraft | neoforge,,310bb8d1ff1cb18de2f227945c6be4322baa8c4f5ec60f5501dd5c4aa99d95d9
+interdimensionalwirelesstransmitter-neoforge-26.1.2-1.0.1.jar,interdimensionalwirelesstransmitter,,,,minecraft | refinedstorage,,9466a3992f0f27cc1faf0f560c260e1e5741d27977fe4f032ac7079f15f7a01b
+inventoryessentials-neoforge-26.1.2-26.1.2.7.jar,inventoryessentials,,,inventoryessentials.mixins.json | inventoryessentials.neoforge.mixins.json,balm | minecraft | neoforge,,1d7d835b4da44975bfc2810568bfd4ad8f8e895c7309ce197098e4ef81837454
+inventorytotem-26.1.2-3.6.jar,inventorytotem,,,inventorytotem_neoforge.mixins.json,collective | minecraft,,0c05f2ec50ba17eba561533c34cf0c7baf6d5b3156d5a46d03b53dd1e24e1b72
+ironfurnaces-neoforge-26.1.2-4.4.2.jar,ironfurnaces,,,,minecraft | neoforge,,5f15a230b541c75a8d5992f845488ca4137562866dab3af3493eada2ed8f426d
+irons_artifice-26.1.2-1.2.0.jar,irons_artifice,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,irons_artifice.mixins.json,geckolib | irons_lib | minecraft | neoforge,,f7bdbddfa52d53a6f6fb8aad4c7e3757fdb50be6a3f7d39d6e2c2b8dcb6c2a18
+irons_jewelry-26.1.2-2.0.2.1.jar,irons_jewelry,,,irons_jewelry.mixins.json,curios | irons_lib | minecraft | neoforge,,8ce73663502ac70f958a1613be1d6d4059bfdd1366f2b2a0309d5e563d5dfcf9
+irons_lib-26.1.2-2.4.0.jar,irons_lib,,,irons_lib.mixins.json,geckolib | minecraft | neoforge,,99ae377ef18faadad669e1cf413ad2fccfb94188036dd3871cfee0ba6ace629c
+iska_lib-1.14.0.2.0-neoforge-26.1.2.jar,iska_lib,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled,iska_lib.mixins.json,another_config_manager | minecraft | neoforge,,95c010555e07afb3698ee596d4c14d07c3683db541343bfdc09a05722c8934b1
+itemcollectors-1.1.12a-neoforge-mc26.1.jar,itemcollectors,,,itemcollectors.mixins.json,minecraft | neoforge | supermartijn642configlib | supermartijn642corelib,,40385594f4de64b3e633b248ca0fbaec32b13ff92bc93e2d92be533399574717
+jamd-neo-26.1.1.1+mc26.1.1.jar,jamd,,,,trenzalore,,3e748d19d895c1d1443f3f2aadb3912d7c16cdf7e5751f94c88f8e3b4e012474
+javd-neo-26.1.1.0+mc26.1.1.jar,javd,,,,trenzalore,,9b1323019767b590337ad17a111df6aadf079b9fb1d21a7269e975c35c7337a0
+jearchaeology-26.1.2-1.3.0.jar,jearchaeology,,,,minecraft | neoforge,,c2acc12cfa72fa4f014d4f6cd1ca24fd7a62478fb3e3a1155db34060e437c5fe
+jei-26.1.2-neoforge-29.54.0.123.jar,jei,,,,mezz_config | minecraft | neoforge,,dd62c0bfa92d50c74e437ae959d9f83ae146f0c160614887db454d90ac7a59f9
+jumpboat-26.1.2-1.0.6.jar,jumpboat,,,jumpboat.mixins.json,minecraft | neoforge,,d7726ccab025ecf7b7767e5a12c4afd3b981b26dcce9eacd6b0c3387353f44d6
+jupiter-2.4.3-26.1.2-universal.jar,jupiter,,,jupiter.mixins.json,minecraft | neoforge,,fc2f273c02788c5ff6736439de8cef9a7eb2662f768e8ee1ac23c57323ee740c
+just-hammers-neoforge-26.1.2.1.jar,justhammers,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,justhammers.mixins.json,minecraft | neoforge,,335b3fc6c1caaf06c36d8daa4d04d2460202ee46afb17655a12c4624fc4008c6
+justdirefuels-1.1.0-26.1.jar,justdirefuels,,,mixins.justdirefuels.json,justdirethings | minecraft | neoforge,,7143c10fa34498aeedd40633b1f2b3337600d312528794637fe5a234637a83ea
+justdirethings-1.6.11.jar,justdirethings,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.<init> | BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled | BreakBlockEvent.setCanceled,mixins.justdirethings.json,minecraft | neoforge,,27d26abcba9607b0c069de316541c781aebbbb167b1553aea6ca6934d3219436
+justdynathings-2.0-b1.1.jar,justdynathings,,,mixin/jdt.mixins.json | mixin/chisel.mixins.json,cakesticklib | justdirethings | minecraft | neoforge,,440ebea2525c9cab2127e5f3e0619e18f1e4b3506f09419aef46067432bc729a
+justenoughcraftingtables-neoforge-26.1.2-1.0.3.jar,justenoughcraftingtables,,,,minecraft | neoforge,,7583051e2da85946279e7359bebf30af6c61663d8d71062dcf0576eb9fffbfde
+keybindbundles-2.1.1.jar,keybindbundles,,,keybindbundles.mixins.json,minecraft | neoforge,,7ca73950b422de0e1ee4c9128a6f51f3791d5f77254452d4d3587aea1231e96c
+kindredspirits-26.1.2-1.0.9.jar,kindredspirits,,,,geckolib | minecraft | neoforge,,bfaad85e4d2fe2dbb4701722cdc291ea132590bf231e2b48f68b7d01f48d71bc
+konkrete_neoforge_1.10.1_MC_26.1.1.jar,konkrete,,,konkrete.mixins.json | konkrete.neoforge.mixins.json,minecraft | neoforge,,f06e5919536b38e209af0455ba765e2f9dbbfd9b2e23ff83e62b3c8da07dd0ea
+kotlinforforge-6.5.0-all.jar,,,,,,No top-level NeoForge descriptor,b2016147fcc3c7559fac86b517e30b832fb4dbb8349452ba60d0b95fedaf9150
+kubejs-neoforge-26.1.2-8.0.8.jar,kubejs,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState,kubejs.mixins.json,neoforge | rhino,,1a3c3bbd41aeeb72642e24f3c1847c42e26f4f76a176fb30fc254756a569edde
+laserbridges-26.1.2-neoforge-6.3.jar,laserbridges,,,laserbridges.mixins.json | laserbridges.neoforge.mixins.json,deimos | minecraft | neoforge,,ae58ee8e5e8df5f1d3f41ed464ce789aa43c937e2e0268335006cec5cd52fb4f
+laserio-1.10.2.jar,laserio,,,,minecraft | neoforge,,a23ede2b51180d9b19ee370ed4e0bece14dbc9a4c8055a6e2e6b77589b554e67
+libtooltips-2.3.2-NEOFORGE-26.1.2.jar,libtooltips,,,libtooltips.mixins.json,minecraft | neoforge,,784ca1fdc25af5cb8bb445ba3d94c966d3fff097e80cf3b647bcc54e8fe5e39d
+limacore-26.1.2-2.12.1.jar,limacore,,,limacore.mixins.json,minecraft | neoforge,,fca20129e7d0f2a244b115ec7e72ffac6e9d00eae074cf3eb374ced83a720522
+lithostitched-1.8.1-neoforge-26.1.jar,lithostitched,,,lithostitched.mixins.json,minecraft,,bbe669da8671b2da36d3b89fbc113d28c7d92f3fe5b6709d0e6875e5f867d05d
+little-big-redstone-1.9.13-26.1.2.jar,little_big_redstone,,,little_big_redstone.mixins.json,guideme | neoforge | tesseract_api,,b54804744fc9cc42f63ef6045aa288561a712bb0adcc2edbaaff1ede6dc83253
+littlejoys-neoforge-26.1.2-26.1.2.5.jar,littlejoys,,,littlejoys.mixins.json | littlejoys.neoforge.mixins.json,balm | minecraft | neoforge,,0e0509e737335026716b329eae09283147fb855d7995d822108d0f132a9ded3e
+logisticsnetworks-26.1.2-1.14.0.jar,logisticsnetworks,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos,logisticsnetworks.mixins.json | logisticsnetworks.client.mixins.json | logisticsnetworks.buildinggadgets.mixins.json,minecraft | neoforge,,4b0b3855aed6c555250d2bc15f27460af45fa1b94b36a4a5b4736d4b77f393bd
+lootr-neoforge-26.1.2-1.23.38.123.jar,lootr,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.setNotifyClient,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled | BreakBlockEvent.setNotifyClient,lootr-common.mixins.json | lootr-neoforge.mixins.json | lootr-neoforge-digsite_workshop.mixins.json,minecraft | neoforge,,ee1b35b0ddb890936795031859ad99a2cc1b6f88a46769303bca8e0b4b1ac048
+ltxi-26.1.2-2.6.1.jar,ltxi,,,ltxi.mixins.json,limacore | minecraft | neoforge,,ae3ec17da4dafff27de015d504522c79eef14b4c837f7aba6161334f79129574
+malisisdoorsreborn-neoforge-26.1.2-1.0.20.jar,malisisdoorsreborn,,,mixins.malisisdoorsreborn.json,minecraft | neoforge,,f4448e0388aa6ec312a5e3faa9fa33a86c80d7250a6f83480bf0832710ba40fd
+malisisswitchesreborn-neoforge-26.1.2-1.0.12.jar,malisisswitchesreborn,BreakBlockEvent.getLevel,BreakBlockEvent.getLevel | BreakBlockEvent.getPos | BreakBlockEvent.getState,mixins.malisisswitchesreborn.json,minecraft | neoforge,,c3335d920afd4b754020407889aaefa84835dfbc647d1eb5dd2ad925027b13c6
+matc-1.8.0.jar,matc,,,,minecraft | mysticalagriculture | neoforge,,e38d08da7a43249d281dbc4aabae37cca59e980a925c4a52f5a830950386c777
+mcjtylib-26.1.2-10.0.4.jar,mcjtylib,,,,minecraft | neoforge,,d59c915bd738bd601a16f843d27e7ab2ee8878761d4304c48064cdd1ac5de905
+mcw-bridges-3.1.2-mc26.1neoforge.jar,mcwbridges,,,,,,549b356c503647fbbe0406d6bab4c8ba9ba5286471ee470a4afd831204574c90
+mcw-doors-1.1.5-mc26.1neoforge.jar,mcwdoors,,,,,,17ae91a6552538d9b63a37321d42cc29d08ae8def75e2bfeb2dcb699644870f5
+mcw-lights-1.1.5-mc26.1neoforge.jar,mcwlights,,,,,,899c2aaae8d3f500f9982796bceddb389fc6152071f1b1b9ecd3b66cbb2ab97c
+mcw-paths-1.1.1-mc26.1neoforge.jar,mcwpaths,,,,,,b690d1cc8ed79847ff80cd229e0f2986ee53bfc308520de32984e10466cb01d3
+mcw-roofs-2.3.2-mc26.1neoforge.jar,mcwroofs,,,,,,ba4bcdbfab3c0330f919ff92f22a9aa4e7808afca43f4a24f086ce24ee04700f
+mcw-windows-2.4.2-mc26.1neoforge.jar,mcwwindows,,,,,,7ce78596e06a3e20d2c91cc291b6e942d781ff1ec422b0099cc1432b6b7a4961
+meinfinitycell-26.1-1.0.0.jar,meinfinitycell,,,,ae2 | minecraft | neoforge,,3523bfff478aa7eac1f4e9efbd3e2e5f5f7c475cfc7123b04ee7948a14740884
+melody_neoforge_1.0.16_MC_26.1.1.jar,melody,,,melody.mixins.json | melody.neoforge.mixins.json,minecraft | neoforge,,51d408e5e41b81e342a0267ed18297acbc6b3c9abd0df385c83f4655fb0b8c8c
+merequester-neoforge-26.1.2-1.5.2.jar,merequester,,,merequester.mixins.json,,,88b4c977cf9785fe1be619c4e35baa8cd855ed2402258fad984b780700677a00
+mezz_config-26.1.2-neoforge-0.7.1-standalone.jar,,,,,,No top-level NeoForge descriptor,61212d18e6be6599ece23429b32424c5d4110ab88ee560a87cdb2a2d4e871ccc
+mezz_config_gui-26.1.2-neoforge-mc26.1.2-0.8.1.jar,mezz_config_gui,,,,mezz_config | minecraft | neoforge,,46f47349ee5e36409b2ccf3065465e49b1d45bf27d3ca1baf5d3d2f1beb51f47
+mffs-5.8.39.jar,mffs,,,mffs.mixins.json,minecraft | neoforge,,9df646c02bed17a59b461d92e6c82bde6dc84ea572af351d49fbaf42db9b3b4e
+mining_helmet-26.1.2-2.1.3.jar,mining_helmet,,,mining_helmet.mixins.json,minecraft | neoforge,,df4ccbde300c767dd390b786cc95d5b3133d023694fd0aa64feb7265b355ce16
+mininggadgets-1.19.3.jar,mininggadgets,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,,minecraft | neoforge,,40423957c456cd17e833413baf72749cdf9ff72ed443ce2141bb9467c55811fb
+mobflowutilities-3.2.1.12-mc-26.1.2.jar,mobflowutilities,,,mobflowutilities.mixins.json,minecraft | neoforge,,b5ce214f948514c70802657985728e56578ba798a34b4a7c8c74c4f0c0cd6fc7
+modernfix-neoforge-5.27.27-mc26.1.2.jar,modernfix,,,modernfix-modernfix.mixins.json,neoforge,,d6e9c95e173089029c54d4985d4bd89c11260b60707a1e5cff92ec22eb078329
+modifiedbiomesource-neoforge-0.0.5-26.1.jar,modifiedbiomesource,,,modifiedbiomesource.mixins.json,minecraft | neoforge,,0d5ae7c4e2d61f0195e7e11ccd2205f935ef94bb70e3b086a1553b0331566dd2
+modonomicon-26.1.2-neoforge-2.23.1.jar,modonomicon,,,modonomicon.neoforge.mixins.json,neoforge,,f85abd3843020ac690adb2642865f657c4ca840175ebb235d40328739ecccac6
+modular-routers-26.1.2.2.jar,modularrouters,,,mixins.modularrouters.json,minecraft | neoforge,,525bcd265b3dd878193882c70db5d18f553380678dad59f60e424d8e7ff60cb9
+morered-26.1.2.3.jar,morered,,BreakBlockEvent.isCanceled,morered.mixins.json,minecraft | neoforge,,23e355981d95da057f6ee8c5ba4c939c824d84a009ad3b487447a3f4b8ac55d3
+mystianapiary-neoforge-1.11.jar,mystianapiary,,,,guideme | minecraft | neoforge | productivebees | productivelib,,8ca862a09ff0fdbb3c0c41c1c36744ff87a12092ff78b418b379ef9b4e6f6d16
+nanite-library-neoforge-26.1.2.7.jar,nanitelibrary,,,nanitelibrary.mixins.json | nanitelibrary.neo.mixins.json,minecraft | neoforge,,9c304d589d6e4cf99d5765cb6d06ce6ffe5f673e5f0370c991eed6e0fa4bfa0d
+naturalsizes-1.2-neoforge-26.1.2.jar,naturalsizes,,,,minecraft | neoforge,,c270a42d52d5adbd043b1c87fed773befb7f532c27a348f4178c01e0e4b5cfac
+nautec-26.1.2-NeoForge-2.0.30.jar,nautec,,,nautec.mixins.json,curios | geckolib | minecraft | neoforge,,666a5ff805ef017f5cddc34f88af50992372901f816d6040938b20f80c543e67
+neovitae-26.1.2-1.1.54.jar,neovitae,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.<init> | BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled | BreakBlockEvent.setCanceled,neovitae.mixins.json,geckolib | minecraft | modonomicon | neoforge,,7a7d658f20cbe7985a8f7db81e7d439e51a6295741fe8397a777868d341e33aa
+nerb-neoforge-0.6.2-26.1.2.jar,nerb,,,nerb-common.mixins.json,minecraft | neoforge | shatterlib,,cb5cc3c0d4a7b46d783a0bfa6bc8b5585786bda88aa49ec0fd5769ff8e2d48b9
+netherportalfix-neoforge-26.1-26.1.0.1.jar,netherportalfix,,,netherportalfix.mixins.json | netherportalfix.neoforge.mixins.json,balm | minecraft | neoforge,,b5789acf440bdfdc8c2d118b2842a6ef2812b413d75c150a32d91d4638ac3577
+nodeworks-0.11.3.jar,nodeworks,BreakBlockEvent.getLevel,BreakBlockEvent.<init> | BreakBlockEvent.getLevel | BreakBlockEvent.getPos | BreakBlockEvent.isCanceled,nodeworks.mixins.json,minecraft | neoforge,,4807dc38566f7fc937917465e8694486ad768abe216728b3968be121320aacdd
+nutritional-26.1.2-1.3.0.jar,nutritional,,,,minecraft | neoforge,,b4d99e685493d6fa70c974dea91e979a738c3bd8fc37d15643912fbab0dca695
+obsidianboat-neo-26.1.1.0+mc26.1.1.jar,obsidianboat,,,,trenzalore,,06e34408f775c4adaed2bc1430c395c0031eef1d3a751b45a4d7ad2c6b0dcf3a
+occultcooking-2.0.0.jar,occultcooking,,,,balm | cookingforblockheads | minecraft | neoforge | occultism,,cf1aafdd7425545b95447444fc49d317777737806f8f68b46d3406a6256a4bf1
+occultism-26.1.2-neoforge-1.266.3.jar,occultism,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,occultism.mixins.json,codedefinedgui | curios | geckolib | modonomicon | neoforge,,cf1102d367c7a405707059c7a94b2346adc5f82dc19faf7d45c003d2ad6a6285
+oracle_index-neoforge-2.0.1.jar,oracle_index,,,,architectury | minecraft | neoforge,,d24ed8511d0c69536ab85a6d78dd3fcfa54c9cec0a6a7096eef7e25db926e077
+oritech-2.0.0-exp16.jar,oritech,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.<init> | BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled,oritech.mixins.json,minecraft | neoforge,,b24dd60b7fc6b5a5e563d25a6f0e9b2f6c0afa472a60790e1c9e2b4dff3a3c03
+oritechthings-0.1.9.jar,oritechthings,,,oritechthings.mixins.json,minecraft | neoforge | oritech,,b851c78801e17f5f8234bd29e4897631b29a681e0998b1fbfe3aec6bf890aa97
+pantryforblockheads-neoforge-26.1.2-26.1.2.8.jar,pantryforblockheads,,,pantryforblockheads.mixins.json | pantryforblockheads.neoforge.mixins.json,balm | minecraft | neoforge,,44aefe327d9873f0b85f3a2e253c0e82be3f64632c08d587d5576776f4295c66
+patchouli-neoforge-26.1-94.jar,patchouli,,,patchouli_xplat.mixins.json,,,00f9e611930614eacd565916c906a4341363e4a43e271c1a01bda8227707dd49
+peekaboo-1.0.0+26.1.1.jar,peekaboo,,,peekaboo.mixins.json,minecraft | neoforge | peekaboo_api,,bde5b9dd1774b496975495cedcfcb1fd67ba95060879660712cd2fd874cb50ad
+pipe-graph-0.9.1.jar,pipe_graph,,,,minecraft | neoforge,,c0554b7bc931249756c0fcbbdf723b6125888b42d3394fd537b046f26620df64
+pipe_connector-neoforge-0.6.12.jar,pipe_connector,,,,minecraft | neoforge,,f777c83273b9bf87f46e94041887d8508362480bb677f58729b669d2fc6f6df3
+pipez-neoforge-1.2.31+26.1.2.jar,pipez,,,,minecraft | neoforge,,f477c14c7fc5f7080aa3dee11899fc9fc52c3b00a28eaffb81023371df42324e
+pipezlagfix-26.1.2-1.1.0.jar,pipezlagfix,,,pipezlagfix.mixins.json,minecraft | neoforge | pipez,,6e9921a8b43df68c756e3672dad945f76012edd85d862b2eb78989de84cf2327
+plonk-26.1.2-10.0.10-neo.jar,plonk,,,,minecraft | neoforge,,beda1dd69ff93735ee6fd1ad8ad62705c71be8e3c2177e933c2a0a7defc19c15
+polylib-neoforge-26.1.2-2.0.11.jar,polylib,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,polylib.mixins.json | polylib.neoforge.mixins.json,minecraft | neoforge,,b1cb63a9b6549e044e2657ef7d865d086ab0014f21795693c5520e209b47b96e
+potentials-neoforge-26.1.2-0.11.1.jar,potentials,,,,architectury | minecraft | neoforge,,70b68390b9dc86c48128cbcb8883d31c63cc8ba6f60f61e534acd3fa106d8b32
+productivebees-26.1.2-15.6.0.jar,productivebees,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled,productivebees.mixin.json,minecraft | neoforge | productivelib,,0e44d4250f964550bae17f49971cdbb3ada01f7b92e68e34ffad8dd06d76b20f
+productivefarming-26.1.2-0.14.1.jar,productivefarming,,,productivefarming.mixin.json | productivefarming.compat.mixins.json,minecraft | neoforge | productivelib,,735da0635c18ff6401295fd920e08750404be754121feda0ab62648b9ffdd75c
+puffish_attributes-0.8.4-26.1-neoforge.jar,puffish_attributes,,,puffish_attributes.mixins.json,minecraft | neoforge,,97908b22ea67a4287203c0be0556f0ba37e68f0168cafa3da55f89cd82407316
+puffish_skills-0.19.2-26.1-neoforge.jar,puffish_skills,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState,puffish_skills.mixins.json,minecraft | neoforge,,ff23330c554f65e3fd9cf348e4f1b7893dc2c9430c40cb6dbf95599728804a55
+puzzleslib-v26.1.16-mc26.1.x+neoforge.jar,puzzleslib,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,puzzleslib.common.mixins.json | puzzleslib.neoforge.mixins.json,,,129df40bd8f4dd95eb22e401ba8f1b7c8057ebe680038db64b887995b3b6270f
+pylons-26.1-6.0.1.jar,pylons,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,,minecraft | neoforge,,3396cf4de6f6df73704f6c66b3b20eb485af0b49d5c6fb15405f6befd45a82de
+quantumcubes-neoforge-26.1.2-1.0.5.jar,quantumcubes,BreakBlockEvent.getPlayer | BreakBlockEvent.setNotifyClient,BreakBlockEvent.getPlayer | BreakBlockEvent.getState | BreakBlockEvent.setCanceled | BreakBlockEvent.setNotifyClient,quantumcubes.mixins.json,minecraft | neoforge,,7d8ad6e504b68e945aa3abfa9648a490d04888006d48e9e28f1cc55a08d3168d
+randombonemealflowers-26.1.2-5.0.jar,randombonemealflowers,,,randombonemealflowers_neoforge.mixins.json,collective | minecraft,,219f7c67b7d005619006ca0672fe333fc078d26a3f13869666d653d7c030ddb8
+recursiveae2patternprovider-1.1.3.jar,recursiveae2patternprovider,,,recursiveae2patternprovider.mixins.json,ae2 | guideme | minecraft | neoforge,,b6d81af9e6dbeff0673f2e4e26cc100d2d8186b3f228791d97a06da02bccf268
+refined-types-26.1.2-1.0.2.jar,refinedtypes,,,refinedtypes.mixins.json,minecraft | refinedstorage,,0c31b887d322183fdf15f167b7694ec492bdb63afd14b9887b7abfaab0ae70ef
+refinedcooking-neoforge-26.1.2-7.3.1.jar,refinedcooking,,,,balm | cookingforblockheads | minecraft | neoforge | refinedstorage,,596fafb310c0039d2a0e5d78788a595b3231d426730457868fcde7ef13f1fc9b
+refinedfluidsubstitution-neoforge-26.1.2-1.0.2.jar,refinedfluidsubstitution,,,refinedfluidsubstitution.mixins.json,minecraft | refinedstorage,,311e1506cb86a3c548b5f9a2d807c439f22d06cd3bd238b450f67fac35d11563
+refinedstorage-curios-integration-2.0.1.jar,refinedstorage_curios_integration,,,,curios | refinedstorage,,80405c2242dda5bb13afc4981428b88b7a00b62d64b4bd7c2952938988c99fa6
+refinedstorage-jei-integration-neoforge-2.0.1.jar,refinedstorage_jei_integration,,,,jei | refinedstorage,,00fd84c8e6164836b9e8b190d545b49a9cb288792984268e13acb776aa5018d1
+refinedstorage-neoforge-3.2.1.jar,refinedstorage,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.<init> | BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled | BreakBlockEvent.setCanceled,refinedstorage.mixins.json,neoforge,,689916dbd53de7215175cbe89c3904b326db3d28460827d8c03d2694e5762ccf
+refinedstorage-quartz-arsenal-neoforge-2.0.6.jar,refinedstorage_quartz_arsenal,,,,refinedstorage,,4e1bd12aa644320195553e76edbdb159150dd51db6268f532544206567ef165a
+refinedwirelessupgrades-neoforge-26.1.2-3.0.2.jar,rsinsertexportupgrade,,,rsinsertexportupgrade.mixins.json,minecraft | refinedstorage,,35c34e5b110618b8f7e13e47d99f097caf886f557f4afe40345a4b7b75c55c36
+reliquary-26.1.2-2.0.102.1602.jar,reliquary,,,reliquary.mixins.json,minecraft | neoforge,,b863d1c2006b3b422e96664c0fc96f1dccc471a31ffe16e96963ef158af14150
+resettable_trial_chambers-1.1.0-neoforge-26.1.x.jar,resettable_trial_chambers,,,,minecraft | neoforge,,45be35f54efd7e783c1d1bdf86d2dcf9dd6b288dcee22172e2d9aef3726b557d
+resonance-neoforge-26.1.2-1.0.2.jar,resonance,BreakBlockEvent.getPlayer,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState,resonance.mixins.json,minecraft | neoforge,,75e90190be8df90eaf6aadbb3e949565ff40bdac5e372581722bcd7575afcfce
+retrofactorymanager-26.1.2-1.0.6.jar,retrofactorymanager,,,,minecraft | neoforge | sfm,,c5b67dc99016aefdc15dedc034a3b975d1c6a693ba34eea9a6f2ddfe12c49c35
+rftoolsbase-26.1.2-7.0.3.jar,rftoolsbase,,,,mcjtylib | minecraft | neoforge,,1a092736c21157126769a10b543fb1d948aceded38d737362ae26e2bb72a8125
+rftoolsbuilder-26.1.2-8.0.3.jar,rftoolsbuilder,,BreakBlockEvent.<init> | BreakBlockEvent.isCanceled,,mcjtylib | minecraft | neoforge | rftoolsbase,,0fbbe42f98683502808d98d92b785123328079bca496648fbfa6c41d9532761f
+rftoolsutility-26.1.2-8.0.2.jar,rftoolsutility,,,,mcjtylib | minecraft | neoforge | rftoolsbase,,db551b0b12199b2892356289ab1ca212570e75c674a3691ee526807dcb2a06cd
+rhino-2101.2.8-build.91.jar,rhino,,,,,,1d53d962aa4dac54bcbb4f998c1845980cf194318f1d6b1580ea6ac15cce5ef3
+rsrreforged-neoforge-26.1.2-1.0.3.jar,rsrreforged,,,,minecraft | neoforge | refinedstorage,,2a2061c38e5434e56f59c1c7fbd900636cb717cc21842892953446dbb43147db
+selling_bin-1.6-NEOFORGE-26.1.2.jar,selling_bin,,,,minecraft | neoforge,,b74b19302f579371645a9a2fa8dc68648421e026ff9fc93551353122a63c1c97
+servercore-neoforge-1.5.19+26.1.2.jar,servercore,,,servercore.common.mixins.json,minecraft | neoforge,,9de2abdedd8e2fac7244e9c98ce88a2d3fa8e95a82e136ca48b3fa7e48e85d21
+sg_economy-26.1.0.jar,sg_economy,,,,celesthyd | minecraft | neoforge,,9aa6cc1a6515ec86d267f68f6e4e672b9f071717e5c5236c643cb0b63e3fe930
+shatterlib-neoforge-0.7.0.1-26.1.2.jar,shatterlib,,,shatterlib-common.mixins.json,minecraft | neoforge,,3fc817960248d4797ad8c134820472712a17e8de95158fac73cea3d990a6538c
+shogi-neoforge-26.1.2-26.1.2.12.jar,shogi,,,shogi.mixins.json | shogi.neoforge.mixins.json,minecraft | neoforge,,7a211e2899f6bbaded2c03a468f651fece0bec22c1738b907999a8fefb75e2d8
+shrink-neoforge-26.1.2-2.1.1.jar,shrink,,,shrink.mixins.json | shrink.neoforge.mixins.json,minecraft | neoforge | polylib,,d2c508a0a2327a78ede7dbe52e74e5fc7e91a2dda212603d654ba368617e48e4
+simple_weather-1.1.15.jar,simple_weather,,,META-INF/simple_weather.mixins.json,minecraft | neoforge | volumetrics,,674e81fc172b3b5324ce2ef3c98d367cd351f4932e96e60dd63a5291eb25a020
+simplemagnets-1.1.12-neoforge-mc26.1.jar,simplemagnets,,,simplemagnets.mixins.json,minecraft | neoforge | supermartijn642configlib | supermartijn642corelib,,6507558401e5f3b6f7e74b1d0a5a7a0373b8d9fc02ebb6dc5576e30f2dc6a31f
+simply-winged-1.0.1.jar,in2bubble_simply_winged,,,simplywinged.mixins.json | simplywinged.client.mixins.json,minecraft | neoforge,,0ea7ca7255647751929820e45c542fb3426ec43fd42d744b7d146069b3a34b9d
+sky_aesthetics-neoforge-2.2.0.jar,sky_aesthetics,,,sky_aesthetics.mixins.json | sky_aesthetics-neoforge.mixins.json,minecraft | neoforge,,7fbaa001df7ed703415645f9f9149f5206bd1ae4dc73cfe317535d7ae06a150d
+sophisticatedbackpacks-26.1.2-3.26.23.2262.jar,sophisticatedbackpacks,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.setNotifyClient,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled | BreakBlockEvent.setNotifyClient,sophisticatedbackpacks.mixins.json,minecraft | neoforge | sophisticatedcore,,382bff54a808a7f54b3ce4ff69c7e9cf5a3ed47796e329ccf02915af2e9a8d8b
+sophisticatedcore-26.1.2-1.5.44.2510.jar,sophisticatedcore,,,sophisticatedcore.mixins.json | sophisticatedcore.create.mixins.json,minecraft | neoforge,,e5c8987b4115a77d402120d6d229451b495c97d979eeaef326e2ed03e47cc576
+sophisticatedinventoryinteractions-26.1.2-0.1.20.237.jar,sophisticatedinventoryinteractions,,,,minecraft | neoforge | sophisticatedcore,,e7418f49e0e98e8885c2c01ad2165015214339e26037f2c92f4176a196242b79
+sophisticateditemactions-26.1.2-0.4.20.448.jar,sophisticateditemactions,,,sophisticateditemactions-refinedstorage.mixins.json,minecraft | neoforge | sophisticatedcore,,75499a1032da09f413394a764128fafac90bb3162f776aacd6db133a25b04ca3
+sophisticatedstorage-26.1.2-1.5.136.2255.jar,sophisticatedstorage,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.setNotifyClient,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled | BreakBlockEvent.setNotifyClient,,minecraft | neoforge | sophisticatedcore,,5b74cf5c402ca2e654fdcc129b9937143d6b75bd38eaabcd53314d40002d6499
+sophisticatedstorageinmotion-26.1.2-0.10.40.399.jar,sophisticatedstorageinmotion,,,sophisticatedstorageinmotion.mixins.json,minecraft | neoforge | sophisticatedstorage,,ee5fd0aab91481097d0ef71297ea91d627d9e833fff5693bad9591b23bf13e45
+spark-1.10.187-neoforge.jar,spark,,,,neoforge,,88e7cc1a9ecd4c9ad22434fe2f168155baeb0ce2afba0a30269e542602e9d442
+squatgrow-neoforge-26.1.2.2.jar,squatgrow,,,squatgrow.mixins.json,minecraft | neoforge,,beebb0c0c4b7269614f055c6b119b141f0831036844c5216d27a9f1a66ffa084
+starcatcher-3.3.10.2-NEOFORGE-26.1.2.jar,starcatcher,,,starcatcher.mixins.json,minecraft | neoforge,,1b30319e3a45c5083313a513678770483e4abda7036d31d61e20d12699feddaa
+stellaris-26.1.2-neoforge-2.0.11.jar,stellaris,,,stellaris.mixins.json | stellaris-neoforge.mixins.json,architectury | exoconfig | minecraft | neoforge | potentials | sky_aesthetics,,86e8dc003748d6c0b20f0caad95a8ad77c30b24ebcf2899124ad5df12a969d14
+stepcrafter-neoforge-26.1.2-1.0.6.jar,stepcrafter,,,stepcrafter.mixins.json,refinedstorage,,3e93411f64a98b66412a49895dadfb72e56674334d6b206e58b19dbcd3c4ec49
+structureessentials-26.1-5.1.jar,structureessentials,,,structureessentials.mixins.json,cupboard | minecraft,,f0f90e7b3f44b095aa94b750095798aa9a505c4a4edc4c9581dac9c4a053187c
+structurify-neoforge-2.0.43+mc26.1.2.jar,structurify,,,structurify-common.mixins.json | structurify-neoforge.mixins.json,minecraft | neoforge,,97c6d1f1f4f12789075b8bf793c0ff20a97e0210cfc089f9c7377c59345bfa6f
+supermartijn642configlib-1.1.8-neoforge-mc26.1.jar,supermartijn642configlib,,,,minecraft | neoforge,,1d54834496d013c9d307798f86a01906ea091ceb5981d8a0a9b7cfef63691621
+supermartijn642corelib-1.1.26b-neoforge-mc26.1.jar,supermartijn642corelib,,,supermartijn642corelib.mixins.json,minecraft | neoforge,,374c9b264d12bd22ec66e30e4de4a8145141b1fa244721e3f6fe60295e6e3153
+tectonic-3.0.28-neoforge-26.1.jar,tectonic,,,tectonic.mixins.json,apollib | minecraft,,e80f5ba26aa6deeeabaa75ce0e4f602a3d81b53c5557122799d27b7352e8b7ca
+tesseract-1.0.40-neoforge-mc26.1.jar,tesseract,,,tesseract.mixins.json,minecraft | neoforge | supermartijn642configlib | supermartijn642corelib,,78c960a57dd90cbd25f4a2966efbce6dd984456e0bd229c1e7f0328c282cbc29
+tesseract-api-neoforge-1.13.7-26.1.2.jar,tesseract_api,,BlockEvent.<init>,tesseract_api.mixins.json,neoforge,,2281e40192c3836a1b7dc51f593b17928b17bc4d11d617f815752dcf760ce134
+the_bumblezone-7.19.9-26.1.2-neoforge.jar,the_bumblezone,BreakBlockEvent.getPlayer,BreakBlockEvent.<init> | BreakBlockEvent.getPlayer | BreakBlockEvent.getState | BreakBlockEvent.isCanceled | BreakBlockEvent.setCanceled,the_bumblezone-neoforge.mixins.json | the_bumblezone-common.mixins.json,minecraft | neoforge | resourcefullib,,3fb4369df81e58cb1c20923d5e3a551315933fed937d8b1422cd2c019ced37f1
+tiab-neoforge-8.0.0.jar,tiab,,,,minecraft | neoforge,,a1a2e467d9791fbe91cb08e96f805c5033cef8c8ef73e3ced261e4db6f0301ce
+titanium-26.1.2-4.0.18.jar,titanium,,,,neoforge,,ffad3a920bcf32f3e6d4a95196fa1a61267785c0d5314f4b9349105ed9295bf3
+trainingdummy-1.9.0+mc26.1.2.jar,trainingdummy,,,,minecraft | neoforge,,bd233169208e93b21d1d5bb861c319e8ae75b74e2eeba47c56f875a6469356e9
+tramplestopper-neo-26.1.1.0+mc26.1.1.jar,tramplestopper,,,,,,eaa5b68b75d2520021d2a660fdd0d80a411419c62fbabeda5da85221be9bb9fc
+transparentae2-26.1.2-1.2.0.jar,transparentae2,,,transparentae2.mixins.json,ae2 | minecraft | neoforge,,fe4951c8a92ccce4745d074f0e370f3c911c59087af517414ad80ee41f03879d
+trashcans-1.1.2a-neoforge-mc26.1.jar,trashcans,,,trashcans.mixins.json,minecraft | neoforge | supermartijn642configlib | supermartijn642corelib,,837ac1627f1f4548868834f6f600468f72350dec8b8696492e303434d5810511
+trashslot-neoforge-26.1.2-26.1.2.5.jar,trashslot,,,trashslot.mixins.json | trashslot.neoforge.mixins.json,balm | minecraft | neoforge,,97c0b05bcebc5df50b3dfda5a38af2334fca0b891df4f76cd34a998cd1940ef4
+trenzalore-neo-26.1.2.1+mc26.1.2.jar,trenzalore,,,trenzalore-client.mixins.json,neoforge,,5426f3882d4f507f16028d5b49ffd3a2e99906713935b07cb0217de64269d520
+trimeffects-neoforge-mc26.1.2-2.1.1.jar,trimeffects,,,trimeffects.mixins.json,minecraft | neoforge,,8011c6bf0c5dbd0bca4ab695465201acb273f3469fb2d95ec5f140982dd084c9
+twilightforest-26.1.2-4.9.3960-universal.jar,twilightforest,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.setNotifyClient,BreakBlockEvent.<init> | BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.isCanceled | BreakBlockEvent.setCanceled | BreakBlockEvent.setNotifyClient,,minecraft | neoforge,,0118194b0a6d622cfe9f33e4cb2d66dff0a7a4ae169233d0bbd64f78f4a82b28
+underwater_village-1.0.0 Neoforge 26.1.2.jar,underwater_village,,,,minecraft | neoforge,,81a1bf6e1cc545752d0aac4e28e025d16cbdd3a2bd0e2393f6d91b12d147a217
+universalgrid-neoforge-26.1.2-1.0.3.jar,universalgrid,,,universalgrid.mixins.json,refinedstorage | refinedstorage_quartz_arsenal,,92b3da897b8e7cb6e35075a2359fd28731f849ef4cbcfc77c23dfe1b58057358
+uranus-3.0-alpha.1.jar,uranus,,,uranus.mixins.json,minecraft | neoforge,,ce0ab47d27783a872f5486208884a2946b1c4e39d94bce2c80b1142defde3000
+utilitarian-26.1.2-0.24.1.jar,utilitarian,BreakBlockEvent.getLevel,BreakBlockEvent.getLevel | BreakBlockEvent.getPos | BreakBlockEvent.getState,utilitarian.mixin.json,minecraft | neoforge,,c83dacd8bc48d5fbbb1408df7aa4ac0ff5f701a3979ed0294206f9f7fb0d920e
+volumetrics-1.0.17.jar,volumetrics,,,,minecraft | neoforge,,44157e38189e1c426731ba01333e33f580af06f28606aa34f523b269329535ae
+waystones-neoforge-26.1.2-26.1.2.18.jar,waystones,,,waystones.mixins.json | waystones.neoforge.mixins.json,balm | minecraft | neoforge | shogi,,f5d74f09c4d085116414f22f080bad041b450c3bfa86c69e773ed35216430e9a
+weathergate-neo-26.1.1.0+mc26.1.1.jar,weathergate,,,weathergate.mixins.json,ftblibrary | trenzalore,,0a29e7641db305b171ee3b2ae201b33a64c0fcdfef17ce315d0ee1d07bf88e19
+witchery-0.5.42-mc26.1.2.jar,witchery,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer,BreakBlockEvent.getLevel | BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.getState | BreakBlockEvent.setCanceled,witchery.mixins.json,curios | kotlinforforge | lithostitched | minecraft | modonomicon | neoforge,,61825fefa076f7bfbb724dcf3ce721637ecdd24aa52d068a0e3fc61ace056f4e
+witchery_forbidden_magic-0.5.37-mc26.1.2.jar,witchery_forbidden_magic,,,witchery_forbidden_magic.mixins.json,lithostitched | minecraft | neoforge | witchery,,20af5b83f695d1009df778758317ff97f3fba86d1d2e9cf0fe8f470248da3d36
+wits-1.4.3+26.1-neoforge.jar,wits,,,,minecraft | neoforge,,35080c1c1c7fee340df7484a1764e74f65ecfb6be13377f7db7bbedf1f73e607
+xnet-26.1.2-8.0.3.jar,xnet,,,,mcjtylib | minecraft | neoforge | rftoolsbase,,4374cd41e0d8a41dd458e0a4b5fca008af39ce87b0abc175168ceb25c07a7347
+xycraft-core-0.9.2.jar,xycraft_core,,BlockEvent.<init>,META-INF/xycraft_core.mixins.json,context_matters | minecraft | neoforge | pipe_graph | volumetrics,,61e5e6cf498b3cbe8cde7a8748296918145b651d162c3be05a0d7e225a4c4937
+xycraft-machines-0.9.2.jar,xycraft_machines,BreakBlockEvent.getPlayer | BreakBlockEvent.setNotifyClient,BreakBlockEvent.getPlayer | BreakBlockEvent.getPos | BreakBlockEvent.isCanceled | BreakBlockEvent.setNotifyClient,META-INF/xycraft_machines.mixins.json,context_matters | minecraft | neoforge | pipe_graph | xycraft_core | xycraft_world,,02cb3fbc2012a9cd1fc0c3e2d16bce9123ed3138a2aa9c4cec696d6801df2873
+xycraft-world-0.9.2.jar,xycraft_world,,,,context_matters | minecraft | neoforge | xycraft_core,,45459b378e548823ea52a1d2b1df77f05522015c9420f0929215ac968c5d976f
+yet_another_config_lib_v3-3.9.7+26.1-neoforge.jar,yet_another_config_lib_v3,,,yacl.mixins.json,,,44fa4df4c94606360fbd4a7dcc7feecae9632e12770e71812a70de92d240d004
+z_core-0.1.3-26.1.2-neoforge.jar,z_core,,,,minecraft | neoforge,,efd2e97565deb22d09e9d7412f4ef186facdf6f2ac4e2c2504fc2eb684f2a7ec

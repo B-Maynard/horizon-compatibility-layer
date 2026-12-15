@@ -1,0 +1,11 @@
+[package]
+name = "horizon-java-bridge"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+jni = { version = "=0.21.1", features = ["invocation"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

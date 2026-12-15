@@ -1,0 +1,56 @@
+{
+  "pack": "FTB Evolution 2",
+  "pack_id": 135,
+  "version": "1.12.0",
+  "version_id": 100663,
+  "targets": {
+    "minecraft": "26.1.2",
+    "neoforge": "26.1.2.130",
+    "java": "25.0.2+10-LTS"
+  },
+  "claims": {
+    "ftbchunks": {
+      "name": "ftb-chunks-neoforge-26.1.2.11.jar",
+      "sha256": "ea857d1125e13252f8ccf0130fc6b68ed471369d5186c1d2d5ff88f070999a73"
+    },
+    "ftblibrary": {
+      "name": "ftb-library-neoforge-26.1.2.12.jar",
+      "sha256": "0a2002c9bb138fc4a68b0acd77c2092f33ecdaff89edc8aa6ae4f36540e24320"
+    },
+    "ftbteams": {
+      "name": "ftb-teams-neoforge-26.1.2.5.jar",
+      "sha256": "7df9f8c3f38a7e307d8706514c1780bc7bee274097805c7e6de199d48db102eb"
+    }
+  },
+  "claim_configs": {
+    "ftbchunks-world.json5": {
+      "sha256": "f6245c07fac24d316bdb2067685571d93a05f51563b59fb6204d157693e0fbe4",
+      "url": "https://files.feed-the-beast.com/blob/8a/8a162830a9297e45997aab1efdb3a2c798c19b1e2e5fa4d184f5afbd18bc2c27.json5"
+    },
+    "ftbteams-server.json5": {
+      "sha256": "96f46ac196b241e537e2ae656cadc4088daf9d131ddd1759d68a3fdfe15bdf49",
+      "url": "https://files.feed-the-beast.com/blob/8e/8e529abd266938f7a317cae937a93f7e5cf0a6615bbc81b8f08b8f3e8278e86b.json5"
+    }
+  },
+  "recipe_probe": {
+    "name": "auroral-26.1.2-1.5.12.jar",
+    "sha256": "7df0378c852ed868516710b5dbb7cb5033415393535763608c46631a08eb6a04",
+    "url": "https://edge.forgecdn.net/files/9769/677/auroral-26.1.2-1.5.12.jar",
+    "recipes": [
+      "auroral:ice_from_snowballs",
+      "auroral:snow_block_from_snowballs"
+    ]
+  },
+  "block_probe": {
+    "ctm": {
+      "name": "ctm-26.1.2.14.jar",
+      "sha256": "12c7470d61d6ade5fb4ef64f26dcf9068f183ce9739bf2e3647ff8857b8fb88b",
+      "url": "https://edge.forgecdn.net/files/9517/231/ctm-26.1.2.14.jar"
+    },
+    "chisel": {
+      "name": "chisel-26.1.2.21.jar",
+      "sha256": "94fa99bb4cb5b0e869305cd2add12e5f25249069463693d895cf2146ab9d063e",
+      "url": "https://edge.forgecdn.net/files/9582/874/chisel-26.1.2.21.jar"
+    }
+  }
+}

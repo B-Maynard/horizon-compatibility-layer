@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[3,)"
+license="MIT"
+
+[[mods]]
+modId="needsplayer"
+version="1.0.0"
+displayName="Unsupported player access test"

@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Join a fresh loopback server using the real Linux NeoForge client and three pinned FTB mods."""
+import argparse
+import ctypes as ct
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+
+from neo_profile import profile
+from pack_files import PACK, ROOT, stage_claim_configs, stage_claim_mods, stage_auroral, auroral_jar, stage_chisel
+from recipes import install_shard
+from smoke import Server, configure, free_port, wait_ticks, work
+from client_fixture import item_observer, client_command
+
+PINS = profile("26.1.2")
+NEO = work / PINS["NEO_DIR"]
+JAVA = Path(os.environ["JAVA_HOME"]) / "bin/java"
+
+
+def game_window(process):
+    # Refuse to interact with an inherited desktop. The PID must be our child.
+    if "xvfb-run" not in os.environ.get("XAUTHORITY", "") or process.poll() is not None:
+        raise RuntimeError("Expected a running client on the test display")
+    result = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--pid", str(process.pid)],
+                                     text=True, timeout=5)
+    return int(result.splitlines()[-1])
+
+
+def close_window(window):
+    # Ask GLFW to stop the client cleanly. Killing HotSpot during shutdown can
+    # race the native OpenAL worker on Linux arm64.
+    x11 = ct.CDLL("libX11.so.6")
+    x11.XOpenDisplay.restype = ct.c_void_p
+    display = ct.c_void_p(x11.XOpenDisplay(None))
+    if not display:
+        raise RuntimeError("Unable to open private X server")
+    try:
+        x11.XInternAtom.restype = ct.c_ulong
+        event = (ct.c_long * 24)()  # XClientMessageEvent in a 64-bit XEvent
+        event[0] = 33  # ClientMessage
+        event[3] = display.value
+        event[4] = window
+        event[5] = x11.XInternAtom(display, b"WM_PROTOCOLS", 0)
+        event[6] = 32
+        event[7] = x11.XInternAtom(display, b"WM_DELETE_WINDOW", 0)
+        x11.XSendEvent(display, ct.c_ulong(window), 0, 0, ct.byref(event))
+        x11.XFlush(display)
+    finally:
+        x11.XCloseDisplay(display)
+
+
+def run_client(game, port, server, commands, registry):
+    game.mkdir()
+    stage_claim_mods(game / "mods", PACK["claims"])
+    if registry:
+        (stage_chisel if registry == "chisel" else stage_auroral)(game)
+        item_observer(game)
+    args = client_command(game, 1900, registry == "chisel")
+    args.extend(["--quickPlayMultiplayer", f"127.0.0.1:{port}"])
+    env = dict(os.environ, HOME=str(game), XDG_DATA_HOME=str(game / "data"), XDG_CONFIG_HOME=str(game / "config"),
+               LIBGL_ALWAYS_SOFTWARE="1", ALSOFT_DRIVERS="null", HORIZON_LAUNCHER_NO_SELF_UPDATE="1")
+    process = subprocess.Popen(args, env=env, cwd=game, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, errors="replace")
+    markers = ("received server config settings for config: ftbchunks-world",
+               "received server config settings for config: ftbteams-server",
+               "Loading FTB Chunks client data from world ")
+    chisel = registry == "chisel"
+    key = "chisel:futura_matrix" if chisel else "auroral:aurora_ender_shard"
+    stacks = {n: threading.Event() for n in (1, 2)}
+    placed = threading.Event()
+    cleared = threading.Event()
+    claimed = threading.Event()
+    unclaimed = threading.Event()
+    ready = threading.Event()
+    failed = threading.Event()
+    missing = set(markers)
+    errors = []
+
+    def collect():
+        with (game.parent / "client.log").open("w") as output:
+            for line in process.stdout:
+                output.write(line)
+                output.flush()
+                for marker in markers:
+                    if marker in line:
+                        print(line.strip(), flush=True)
+                        missing.discard(marker)
+                if "[item-probe]" in line:
+                    print(line.strip(), flush=True)
+                    for n, observed in stacks.items():
+                        if f"{key} count={n} java_id=" in line and ("java_id=9776" if chisel else "java_id=1522") in line:
+                            observed.set()
+                if chisel and "[block-probe]" in line:
+                    print(line.strip(), flush=True)
+                    if "chisel:futura_matrix java_state=40924" in line:
+                        placed.set()
+                    if placed.is_set() and "minecraft:air java_state=0" in line:
+                        cleared.set()
+                if "Claimed chunks: 1" in line:
+                    claimed.set()
+                if "Unclaimed chunks: 1" in line:
+                    unclaimed.set()
+                if re.search("Failed to decode packet|Client disconnected|Failed to handle packet|Crash report|Unreported exception|"
+                             "Failed to connect to the server|Encountered an unexpected exception", line, re.I):
+                    errors.append(line.strip())
+                    failed.set()
+                if failed.is_set() or not missing:
+                    ready.set()
+        failed.set()
+        ready.set()
+
+    reader = threading.Thread(target=collect, daemon=True)
+    reader.start()
+    try:
+        if not ready.wait(600 if chisel else 240) or failed.wait(30) or missing:
+            raise AssertionError(f"Client sync failed, missing {sorted(missing)}, errors {errors[:3]}")
+        if registry:
+            if chisel:
+                server.console("setblock 4 -60 7 air")
+                server.console("setblock 4 -61 7 stone")
+                server.console("tp Owner 4.5 -60 4.5 0 29")
+                wait_ticks(server, 30)
+            server.console(f"item replace entity Owner weapon.mainhand with {key} 2")
+            if not stacks[2].wait(20) or failed.is_set():
+                raise AssertionError("Custom stack did not reach the client")
+            window = str(game_window(process))
+            action = ["click", "3"] if chisel else ["key", "q"]
+            subprocess.run(["xdotool", "windowfocus", "--sync", window, *action], check=True, timeout=5)
+            if not stacks[1].wait(20) or failed.is_set():
+                raise AssertionError("Client did not consume one item")
+            # The client predicts changes before the server processes the packet.
+            wait_ticks(server, 20)
+            server.console("scoreboard objectives add held_probe dummy")
+            server.console(f"execute store result score Owner held_probe run execute if items entity Owner weapon.mainhand {key}")
+            server.console("execute if score Owner held_probe matches 1 run say verified-held-item")
+            server.wait_for(r"\[Server\] verified-held-item$", timeout=15)
+            if chisel:
+                server.console("execute if block 4 -60 7 chisel:futura_matrix run say verified-placed-matrix")
+                server.wait_for(r"\[Server\] verified-placed-matrix$", timeout=12)
+                if not placed.wait(12):
+                    raise AssertionError("Client did not place the matrix")
+                # Force a server-originated update independent of placement prediction.
+                server.console("setblock 4 -60 7 air")
+                if not cleared.wait(12):
+                    raise AssertionError("Client did not receive removal")
+                placed.clear()
+                server.console("setblock 4 -60 7 chisel:futura_matrix")
+                if not placed.wait(12):
+                    raise AssertionError("Client did not decode the matrix state")
+        if commands:
+            window = str(game_window(process))
+            for command, seen in (("claim", claimed), ("unclaim", unclaimed)):
+                subprocess.run(["xdotool", "windowfocus", "--sync", window, "key", "t",
+                                "sleep", "1", "type", "--delay", "90", f"/ftbchunks {command}"],
+                               timeout=12, check=True)
+                subprocess.run(["xdotool", "key", "Return"], timeout=5, check=True)
+                server.wait_for(r"\[context\] command .* ftbchunks " + command + " ", timeout=30)
+                if not seen.wait(20) or failed.is_set():
+                    raise AssertionError(f"Missing client chat confirmation for {command}")
+                print("Client confirmed", command, flush=True)
+    finally:
+        if process.poll() is None:
+            try:
+                close_window(game_window(process))
+                process.wait(timeout=30)
+            except (RuntimeError, subprocess.SubprocessError, OSError) as error:
+                print("Client cleanup required forced exit", error, file=sys.stderr)
+                process.kill()
+                process.wait()
+        reader.join(timeout=5)
+    if process.returncode:
+        raise RuntimeError(f"Client exited {process.returncode}")
+
+
+def verify_shard(server):
+    server.console("forceload add 0 0 15 15")
+    wait_ticks(server, 60)
+    server.console("setblock 4 100 3 chest[facing=south]")
+    server.console("setblock 4 100 4 crafter[orientation=north_up]")
+    for slot in range(2):
+        server.console(f"item replace block 4 100 4 container.{slot} with auroral:aurora_ender_shard")
+    server.console("data get block 4 100 4 Items")
+    server.console("execute if items block 4 100 4 container.0 auroral:aurora_ender_shard run say verified-shard")
+    server.wait_for(r"\[Server\] verified-shard$", timeout=15)
+    server.console("setblock 4 100 5 redstone_block")
+    wait_ticks(server, 15)
+    server.console("data get block 4 100 3 Items")
+    server.console("execute unless data block 4 100 4 Items[] if items block 4 100 3 container.0 "
+                   "minecraft:ender_pearl run say verified-pearl")
+    server.wait_for(r"\[Server\] verified-pearl$", timeout=15)
+    print("Crafter converted Auroral shards to an ender pearl", flush=True)
+
+
+def run(stock, commands, registry):
+    game = Path(tempfile.mkdtemp(prefix="real-", dir=work))
+    print(game, flush=True)
+    folder = game / "server"
+    folder.mkdir()
+    port = free_port()
+    configure(folder, port)
+    stage_claim_mods(folder / "mods", PACK["claims"])
+    stage_claim_configs(folder / "config")
+    if registry == "chisel":
+        jar = stage_chisel(folder)
+        if not stock:
+            from recipes import install_matrix
+            install_matrix(jar, folder)
+    elif registry:
+        stage_auroral(folder)
+        if not stock:
+            install_shard(auroral_jar(), folder)
+    (folder / "libraries").symlink_to(NEO / "libraries")
+    options = Path("libraries/net/neoforged/neoforge") / PINS["NEOFORGE"] / "unix_args.txt"
+    if stock:
+        command = [JAVA, "-XX:TieredStopAtLevel=1", "-Xmx1500m", f"@{options}", "--nogui"]
+    else:
+        with (folder / "server.properties").open("a") as f:
+            f.write("horizon-accept-older-clients=true\n")
+        opts = (folder / options).read_text().splitlines()
+        listener = registry or "context"
+        shutil.copyfile(work / f"neo-26.1.2-{listener}.jar", folder / "context-listener.jar")
+        os.environ.update(HORIZON_JAVA_LISTENER=str(folder / "context-listener.jar"),
+                          HORIZON_JAVA_TRACE="1", HORIZON_NEOFORGE_NETWORK="1",
+                          HORIZON_NEOFORGE_CLASSPATH=opts[opts.index("-classpath") + 1])
+        shutil.copyfile(NEO / "context.jar", folder / "mods/context.jar")
+        command = [work / "engine-bin/horizon-engine", "--resources", work / "resources", "--dedicated", "--nogui"]
+    server = Server(command, folder, "server")
+    try:
+        server.wait_for(r"Done \(", timeout=300)
+        if registry and not stock:
+            refusal = next((line for line in server.lines if "mod " in line and " refused:" in line), None)
+            if refusal:
+                raise RuntimeError(refusal)
+            if not any("1659 items" in line and "resources loaded" in line for line in server.lines):
+                raise RuntimeError("Missing Horizon item registration")
+        if registry == "registry":
+            verify_shard(server)
+        run_client(game / "client", port, server, commands, registry)
+        if not stock:
+            server.wait_for(r"\[network\] negotiated play=", timeout=5)
+            server.wait_for(r"\[context\] logout ", timeout=30)
+    finally:
+        server.stop()
+    if server.process.returncode:
+        raise RuntimeError(f"Server exited {server.process.returncode}")
+    print("FTB client joined and received both configs and world ID")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    profile_args = parser.add_mutually_exclusive_group()
+    profile_args.add_argument("--registry", action="store_const", const="registry", help="test Auroral shard")
+    profile_args.add_argument("--chisel", dest="registry", action="store_const", const="chisel", help="test Chisel block")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--stock", action="store_true")
+    mode.add_argument("--commands", action="store_true", help="type claim and unclaim on the private display")
+    args = parser.parse_args()
+    if os.getenv("HORIZON_CLIENT_TEST_DISPLAY") != "1":
+        if not args.stock:
+            subprocess.run([ROOT / "scripts/listener", args.registry or "context"], check=True,
+                           env=dict(os.environ, HORIZON_TARGET="26.1.2"))
+        os.environ["HORIZON_CLIENT_TEST_DISPLAY"] = "1"
+        os.execvp("xvfb-run", ["xvfb-run", "-a", "-s", "-screen 0 1024x768x24",
+                               sys.executable, "-B", *sys.argv])
+    run(args.stock, args.commands, args.registry)

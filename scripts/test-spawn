@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Exercise the pinned FTB pyramid resources on an isolated Horizon server."""
+import argparse
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+
+from smoke import Server, configure, free_port, wait_ticks, work
+
+
+def install(game):
+    release = runpy.run_path(str(Path(__file__).with_name("stage-pack")))
+    root = Path("datapacks/ftb")
+    pack = game / "world/datapacks/pyramid"
+    selected = []
+    for f in release["files"](False):
+        path = Path(f["path"]) / f["name"]
+        if not path.is_relative_to(root):
+            continue
+        path = path.relative_to(root)
+        if "spawn_pyramid" in str(path) or path == Path("data/ftb/worldgen/biome/pyramid.json"):
+            selected.append(path)
+            (pack / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(release["fetch"](f), pack / path)
+    if len(selected) != 12:
+        raise ValueError(selected)
+    (pack / "pack.mcmeta").write_text(json.dumps({"pack": {
+        "description": "FTB pyramid probe", "pack_format": 121,
+        "min_format": [121, 0], "max_format": [121, 0]}}))
+
+
+def command(server, line, marker, timeout=180):
+    first = len(server.lines)
+    server.console(line)
+    server.console(f"say {marker}")
+    server.wait_for(r"\[Server\] " + marker + "$", timeout=timeout)
+    return "\n".join(server.lines[first:])
+
+
+def native(server):
+    server.console("datapack list enabled")
+    server.console("forceload add -16 -16 31 31")
+    wait_ticks(server, 100)
+    control = command(server, "place structure minecraft:swamp_hut 0 -60 0", "control-done")
+    if 'Generated structure "minecraft:swamp_hut"' not in control:
+        raise RuntimeError(control)
+    if not any("file/pyramid (world)" in line for line in server.lines):
+        raise RuntimeError("Pyramid data pack was not enabled")
+    result = command(server, "place structure ftb:spawn_pyramid 0 -60 0", "structure-done")
+    print(control, result, sep="\n")
+    if "Failed to place structure" not in result or not any(
+            "ftb:spawn_pyramid_biomes" in line and "ftb:pyramid" in line for line in server.lines):
+        raise RuntimeError("Native behavior changed. Inspect the world before using a fallback.")
+    print("Confirmed native structure and biome rejection")
+
+
+def live_command(game, bindings, seed):
+    pack = runpy.run_path(str(Path(__file__).with_name("test-pack")))
+    command = pack["listener_command"](game, 4000, True, False, seed)
+    return command + ["--ro-bind", work / "engine-bin/horizon-engine", "/engine",
+                      "--ro-bind", work / "resources", "/resources",
+                      "--setenv", "HORIZON_JAVA_BLOCK_ENTITIES", bindings,
+                      "/engine", "--resources", "/resources", "--dedicated", "--nogui"]
+
+
+def memory_at_ready(pid):
+    # Bubblewrap may put a supervisor and a namespace init above the engine.
+    # Report only the engine, without summing shared mappings across processes.
+    tasks = [pid]
+    while tasks:
+        child = tasks.pop()
+        proc = Path("/proc") / str(child)
+        try:
+            status = dict(row.split(":", 1) for row in (proc / "status").read_text().splitlines())
+            if status["Name"].strip() == "engine":
+                available = next(line for line in Path("/proc/meminfo").read_text().splitlines()
+                                 if line.startswith("MemAvailable:"))
+                print("Horizon at ready", status["VmRSS"].strip(), "resident,", status["VmHWM"].strip(),
+                      "peak,", available, flush=True)
+                return
+            tasks.extend((proc / "task" / str(child) / "children").read_text().split())
+        except (OSError, KeyError, StopIteration):
+            continue
+
+
+def run(game, phase, origins=None, live=None, source=None):
+    args = live or [work / "engine-bin/horizon-engine", "--resources", work / "resources",
+                    "--dedicated", "--nogui"]
+    server = Server(args, game, phase)
+    try:
+        server.wait_for(r"Done \(", timeout=900 if live else 300)
+        if live:
+            memory_at_ready(server.process.pid)
+            from world_compare import read_dat
+            from pyramid import registry_remap
+            if (not any("[pack] planned four pyramid pieces" in s for s in server.lines) or
+                    read_dat(game / "pyramid-start.nbt") != read_dat(source / "pyramid-start.nbt")):
+                raise RuntimeError("Live generation differed from the registration run")
+            table = registry_remap(json.loads((source / "pyramid-blocks.json").read_bytes()),
+                                   json.loads((game / "pyramid-blocks.json").read_bytes()))
+            print("Checked", len(table), "state IDs,", sum(k != v for k, v in table.items()), "remapped", flush=True)
+            before = (source / "spawn.tsv").read_text().splitlines()
+            after = (game / "spawn.tsv").read_text().splitlines()
+            for original, actual in zip(before, after, strict=True):
+                part, index, raw, _ = original.split("\t")
+                if int(raw) in table and actual.split("\t")[:3] != [part, index, str(table[int(raw)])]:
+                    raise ValueError(f"Unexpected palette state at {part} {index}")
+            for name in origins:
+                path = game / (name + ".nbt")
+                if path.read_bytes() != (source / path.name).read_bytes():
+                    raise RuntimeError(f"Live template changed: {name}")
+                shutil.copyfile(path, game / "world/generated/ftb/structures/spawn_pyramid" / path.name)
+        if not origins:
+            native(server)
+        else:
+            server.console("forceload add -64 -80 79 79")
+            wait_ticks(server, 140)
+            if phase == "create":
+                for part, (x, y, z) in origins.items():
+                    key = "ftb:spawn_pyramid/" + part
+                    print("Placing", key, x, y, z, flush=True)
+                    result = command(server, f"place template {key} {x} {y} {z} none none", part + "-done", 600)
+                    if key not in result or "Failed" in result:
+                        raise RuntimeError(result[-500:])
+                server.console("fill -62 223 -65 -62 318 -65 minecraft:air replace minecraft:jigsaw")
+                from pyramid import biome_box
+                (x0, x1), (y0, y1), (z0, z1) = biome_box()
+                for y in range(y0, y1 + 1):
+                    server.console(f"fillbiome {4*x0} {4*y} {4*z0} {4*x1} {4*y} {4*z1} ftb:pyramid")
+                server.console("setworldspawn 0 266 47")
+                result = command(server, "execute if biome 0 266 47 ftb:pyramid run say biome-ok", "biome-done")
+                if "[Server] biome-ok" not in result:
+                    raise RuntimeError(result[-450:])
+            server.console("save-all flush")
+            server.wait_for("Saved the game", timeout=300)
+    finally:
+        server.stop()
+    if live and (not any("[java-bridge] stopped" in line for line in server.lines) or
+                 any((game / ".horizon-neo").rglob("*.mca")) or any((game / ".horizon-neo").rglob("level.dat"))):
+        raise RuntimeError("Expected clean shutdown and no Java terrain")
+    if server.process.returncode:
+        raise RuntimeError(server.log_path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--embedded", type=Path, help="use the layout from scripts/test-pack --structure SEED")
+    parser.add_argument("--live", action="store_true", help="also run NeoForge and the server pack inside Horizon")
+    args = parser.parse_args()
+    if args.live and not args.embedded:
+        parser.error("--live requires a prior --embedded export for early content registration")
+    game = Path(tempfile.mkdtemp(prefix="spawn-", dir=work)) / "server"
+    print(game, flush=True)
+    if args.live:
+        stage = subprocess.check_output([work.parent / "scripts/stage-pack"], text=True)
+        Path(stage.splitlines()[-1]).rename(game)
+        (game / "libraries").mkdir()
+    else:
+        game.mkdir()
+    configure(game, free_port())
+    for key in ("HORIZON_JAVA_LISTENER", "HORIZON_JAVA_BLOCK_ENTITIES", "HORIZON_NEOFORGE_NETWORK"):
+        os.environ.pop(key, None)
+    if not args.embedded:
+        install(game)
+        return run(game, "native")
+    from pyramid import install_biome, install_blocks, load_plan, verify
+    source = args.embedded / "server"
+    export, origins, records, entities = load_plan(source, work / "resources")
+    bindings = install_blocks(game, export)
+    install_biome(source, game)
+    os.environ["HORIZON_JAVA_BLOCK_ENTITIES"] = bindings
+    settings = source / ".horizon-neo/server.properties"
+    seed, = [int(line.split("=")[1]) for line in settings.read_text().splitlines() if line.startswith("level-seed=")]
+    props = game / "server.properties"
+    props.write_text(props.read_text().replace("level-seed=420042", f"level-seed={seed}"))
+    live = live_command(game, bindings, seed) if args.live else None
+    world = game / "world"
+    folder = world / "generated/ftb/structures/spawn_pyramid"
+    folder.mkdir(parents=True)
+    if not live:
+        for name in origins:
+            shutil.copyfile(source / (name + ".nbt"), folder / (name + ".nbt"))
+    for phase in ("create", "restart"):
+        run(game, phase, origins, live, source)
+        verify(world, records, entities)
+        from world_compare import world_info
+        saved_seed, spawn = world_info(world)
+        if saved_seed != seed or list(spawn) != [0, 266, 47]:
+            raise ValueError("Saved seed or spawn changed")
+        # Preserve a Java-readable structure start alongside the matching
+        # Horizon save. /place template itself never writes a structure start.
+        metadata = game / ".horizon-neo/pyramid-start.nbt"
+        if phase == "create":
+            metadata.parent.mkdir(exist_ok=True)
+            shutil.copyfile(source / metadata.name, metadata)
+        elif metadata.read_bytes() != (source / metadata.name).read_bytes():
+            raise ValueError("Pyramid metadata changed")
+        print(phase, "passed", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Compare stock and embedded Mixin application logs and extract method annotations."""
+import argparse
+from collections import defaultdict
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import zipfile
+
+from pack_files import ROOT, WORK, PACK
+
+
+def observed(folder):
+    path = folder / "server/logs/debug.log"
+    with path.open(errors="replace") as log:
+        rows = {m.groups() for line in log if (m := re.search(
+            r"\[mixin/\]: Mixing (\S+) from (\S+) into (\S+)\s*$", line))}
+    if not rows:
+        raise ValueError(f"No Mixin application records in {path}")
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stock", type=Path)
+    parser.add_argument("embedded", type=Path)
+    args = parser.parse_args()
+    stock, embedded = observed(args.stock), observed(args.embedded)
+    all_rows = stock | embedded
+    inputs = defaultdict(set)
+    metadata = {}
+    by_config = defaultdict(list)
+    for row in all_rows:
+        by_config[row[1]].append(row)
+    sources = {}
+
+    def inspect(jar, origin, digest):
+        for config in by_config.keys() & jar.NameToInfo.keys():
+            text = jar.read(config).decode("utf-8-sig")
+            try:
+                obj = json.loads(text)
+            except json.JSONDecodeError:
+                # Some configs use JSON5 comments or trailing commas. Read
+                # just literal fields and mark the partial parse in the report.
+                obj = {}
+                for key in ("package", "required", "plugin"):
+                    match = re.search(r'^\s*"' + key + r'"\s*:\s*("[^"]*"|true|false)', text, re.M)
+                    if match:
+                        obj[key] = json.loads(match[1])
+                obj["partial"] = True
+            for row in by_config[config]:
+                if not obj.get("package"):
+                    continue
+                cls = obj["package"] + "." + row[0]
+                if not re.fullmatch(r"[\w.$]+", cls) or cls.replace(".", "/") + ".class" not in jar.NameToInfo:
+                    continue
+                if row in metadata and metadata[row]["sha256"] != digest:
+                    raise ValueError(f"Ambiguous Mixin source {config} {cls}")
+                inputs[digest].add(cls)
+                metadata[row] = {"sha256": digest, "jar": origin, "class": cls,
+                                 "required_config": obj.get("required"), "plugin": obj.get("plugin"),
+                                 "partial_metadata": obj.get("partial", False)}
+
+    active = (args.stock / "stock.log").read_text(errors="replace")
+    active += (args.embedded / "embedded.log").read_text(errors="replace")
+    nested = WORK / "mixin-libraries"
+    nested.mkdir(exist_ok=True)
+    for mod in json.loads((WORK / "inventory.json").read_text()):
+        digest = mod["sha256"]
+        if not re.fullmatch("[a-f0-9]{64}", digest):
+            raise ValueError("Invalid mod digest")
+        path = WORK / (digest + ".jar")
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Unexpected content in {path}")
+        sources[digest] = path
+        with zipfile.ZipFile(path) as jar:
+            inspect(jar, mod["name"], digest)
+            for entry in jar.namelist():
+                if not entry.startswith("META-INF/jarjar/") or not entry.endswith(".jar"):
+                    continue
+                if f'mods/{mod["name"]} > {Path(entry).name}' not in active:
+                    continue
+                data = jar.read(entry)
+                inner = hashlib.sha256(data).hexdigest()
+                if inner in sources:
+                    continue
+                with zipfile.ZipFile(io.BytesIO(data)) as child:
+                    inspect(child, mod["name"] + "!/" + entry, inner)
+                if inner in inputs:
+                    sources[inner] = nested / (inner + ".jar")
+                    sources[inner].write_bytes(data)
+    version = PACK["targets"]["neoforge"]
+    neo = ROOT / ".work/neo-26.1.2/libraries/net/neoforged/neoforge" / version / f"neoforge-{version}-universal.jar"
+    digest = hashlib.sha256(neo.read_bytes()).hexdigest()
+    with zipfile.ZipFile(neo) as jar:
+        inspect(jar, neo.name, digest)
+    sources[digest] = neo
+    payload = "".join("\t".join([digest, str(sources[digest]), *sorted(names)]) + "\n" for digest, names in inputs.items())
+    scan = subprocess.run([Path(os.environ["JAVA_HOME"]) / "bin/java", "-Xmx256m", ROOT / "scripts/MixinAudit.java"],
+                          cwd=WORK, input=payload, stdout=subprocess.PIPE, text=True, check=True)
+    methods = defaultdict(list)
+    for row in scan.stdout.splitlines():
+        digest, cls, method, kind, selector, point, require = row.split("\t")
+        methods[(digest, cls)].append(dict(method=method, kind=kind, selector=selector, at=point, require=require))
+    result = []
+    for row in sorted(all_rows, key=lambda r: (r[1], r[0], r[2])):
+        info = metadata.get(row, {})
+        result.append(dict(mixin=row[0], config=row[1], target=row[2], stock=row in stock,
+                           embedded=row in embedded, **info,
+                           methods=methods.get((info.get("sha256"), info.get("class")), [])))
+    report = args.embedded / "mixins.json"
+    report.write_text(json.dumps(result, indent=2) + "\n")
+    print(len(stock), "stock,", len(embedded), "embedded,", len(stock - embedded), "only seen on stock")
+    print(len(metadata), "resolved classes and targets,", sum(len(r["methods"]) for r in result), "method annotations")
+    print(report)
+
+
+if __name__ == "__main__":
+    main()

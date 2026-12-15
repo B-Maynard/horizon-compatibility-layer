@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Resolve every used spawn-pyramid palette entry against the pinned Horizon registry."""
+import argparse
+from collections import Counter
+from pathlib import Path
+import gzip
+import hashlib
+import json
+import sys
+
+from pack_files import ROOT, WORK
+
+sys.path.insert(0, str(ROOT / ".work/upstream/tools"))
+from world_compare import parse_nbt, read_chunks, read_dat, region_folder, world_info
+from boards import CORE, AUX, board_layout, piece_origins
+
+
+def content(digest):
+    path = WORK / "overrides" / digest
+    if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise SystemExit("Run scripts/stage-pack --cache-only first")
+    return path.read_bytes()
+
+
+def decoded(path, descriptions):
+    result = {}
+    used = {}
+    for line in (path / "spawn.tsv").read_text().splitlines():
+        part, index, raw, text = line.split("\t")
+        pair = (part, int(index))
+        if pair in result or used.setdefault(int(raw), text) != text:
+            raise ValueError(f"Inconsistent NeoForge block state for {pair}")
+        result[pair] = (int(raw), text, descriptions.get(text))
+    with (path / "states.tsv").open() as source:
+        for line in source:
+            raw, text = line.rstrip("\n").split("\t", 1)
+            if used.pop(int(raw), text) != text:
+                raise ValueError(f"Inconsistent state {raw}")
+    if used:
+        raise ValueError(f"Missing registry entries for {len(used)} palette states")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stock", type=Path, help="also verify the stock server world after a completed run")
+    parser.add_argument("--embedded", type=Path, help="output directory of scripts/test-pack --embedded")
+    args = parser.parse_args()
+    start = None
+    planned = args.embedded / "server/pyramid-start.nbt" if args.embedded else None
+    if planned and planned.exists():
+        start = read_dat(planned)
+    if args.stock:
+        world = args.stock / "server/world"
+        chunks = read_chunks(region_folder(world, "overworld"))
+        from pyramid import verify_biome
+        verify_biome(chunks)
+        stock = chunks[-4, -4]["structures"]["starts"]["ftb:spawn_pyramid"]
+        layout = board_layout(e for c in chunks.values() if c["Status"].endswith("full")
+                              for e in c.get("block_entities", []) if e["y"] >= 224)
+        seed, _ = world_info(world)
+        print("Stock seed", seed, "board ranks", sorted(layout[0].values()), flush=True)
+        del chunks
+        if start is not None:
+            if start != stock:
+                raise ValueError("Generated structure start differs from the saved stock layout")
+            print("All four generated pieces and their junctions match the stock save", flush=True)
+        start = stock
+    origins = piece_origins(start) if start else {}
+    projected = []
+    facts = json.loads((ROOT / ".work/resources/facts.json").read_bytes())
+    known = {(s[0], tuple(sorted(s[4].get("properties", {}).items()))): idx for idx, s in enumerate(facts["states"])}
+    runtime = decoded(args.embedded / "server", {s[3]: idx for idx, s in enumerate(facts["states"])}) if args.embedded else None
+    java = {}
+    structure = json.loads(content("7a47f9418eca90f53bd70a22849c09076db3b83db5f78ae0d444b6edfab9daec"))
+    print("Structure type", structure["type"])
+    used, block_entities = Counter(), Counter()
+    for name, digest in {
+        "body": "65871cd83dbe04853e878515827c1b84470d750c01965583fab3418a5153d6fb",
+        "foundation": "c6d5fd1b166b524034c31b5a7db0e76c86245776e3b5e983445db00d03f69b7e",
+        "spire": "c9af9883fdee6c14dc93d1b352bd2870390d94413a2caf01e85a6909ac91434f",
+        "terrace": "b546a833efda5add9adca53b1de884ca1d197ad6ca80cb7efe617d32b9bd7fc2",
+    }.items():
+        template = parse_nbt(gzip.decompress(content(digest)))
+        palette = [(s["Name"], tuple(sorted(s.get("Properties", {}).items()))) for s in template["palette"]]
+        if runtime is not None:
+            for idx, key in enumerate(palette):
+                value = runtime.pop((name, idx))
+                if java.setdefault(key, value) != value:
+                    raise ValueError(f"Inconsistent Java resolution for {key}")
+                if value[2] is not None and facts["states"][value[2]][0] != key[0]:
+                    raise ValueError(f"Java substituted {value[1]} for {key[0]}")
+        counts = Counter()
+        for block in template["blocks"]:
+            key = palette[block["state"]]
+            counts[key] += 1
+            if "nbt" in block:
+                tag = block["nbt"]
+                block_entities[tag.get("id", key[0])] += 1
+                if origins and tag.get("id") in (CORE, AUX):
+                    pos = [a + b for a, b in zip(origins[name], block["pos"], strict=True)]
+                    projected.append(tag | dict(zip("xyz", pos, strict=True)))
+        used.update(counts)
+        print(name, template["size"], sum(counts.values()), "entries", len(counts), "states", flush=True)
+        del template
+    if origins:
+        actual = board_layout(projected)
+        if args.stock and actual != layout:
+            raise ValueError("Board positions, ranks or links differ from the stock save")
+        print("Checked world coordinates for ten boards and 240 links", flush=True)
+    if runtime:
+        raise ValueError("More Java palette entries than template entries")
+    if java:
+        matched = {key: entry[2] for key, entry in java.items() if entry[2] is not None}
+        changed = [key for key in used if key in matched and key not in known]
+        print(len(changed), "additional states matched using the Java decoder")
+    else:
+        matched = known
+    missing = {k: n for k, n in used.items() if k not in matched}
+    print(len(missing), "unmapped states in", sum(missing.values()), "of", sum(used.values()), "template records")
+    if java:
+        print(len({java[key][0] for key in missing}), "distinct NeoForge IDs among unmapped template states")
+    print(len(block_entities), "block entity types across", sum(block_entities.values()), "records")
+    report = {
+        "structure": structure, "block_entities": dict(block_entities),
+        "states": [{"id": key, "properties": dict(props), "records": count, "horizon": matched.get((key, props)),
+                    "neoforge": java[(key, props)][0] if java else None}
+                   for (key, props), count in sorted(used.items())]
+    }
+    dest = args.embedded / "spawn.json" if args.embedded else WORK / "spawn.json"
+    dest.write_text(json.dumps(report, indent=2) + "\n")
+    if missing:
+        names = Counter()
+        for (name, _), count in missing.items():
+            names[name] += count
+        print("Most frequent missing blocks", names.most_common(8))
+        raise SystemExit(f"Spawn import blocked. See {dest}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[3,)"
+license="MIT"
+
+[[mods]]
+modId="claimprobe"
+version="1.0.0"
+displayName="FTB claim probe test fixture"
