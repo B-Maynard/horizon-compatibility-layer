@@ -1,6 +1,7 @@
 //! Batched 26.1.2 final-density operation. The five coarse lattices come from
 //! the running server (including its mods). Horizon dispatches a whole cell;
 //! keep the arithmetic in doubles, NOT the 26.3 generator's f32 format.
+mod noise;
 mod surface;
 use horizon_simd::Isa;
 

@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[11,12)"
+license="All Rights Reserved"
+[[mods]]
+modId="horizonflighttest"
+version="0.1.0"
+displayName="Horizon disposable flight test"

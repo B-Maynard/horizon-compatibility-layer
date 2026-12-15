@@ -34,6 +34,67 @@ abstract class CellMixin implements BoundDensity.Cell, Interpolation.Owner {
         return horizon$levels.probe(key, fn, point);
     }
 
+    @Shadow @Final private int cellCountY, cellNoiseMinY, cellCountXZ;
+    @Shadow @Final private List<?> interpolators;
+    @Shadow private int cellStartBlockX, cellStartBlockZ, cellStartBlockY, inCellY;
+    @Shadow private long interpolationCounter;
+    @Unique private boolean horizon$bound;
+    @Unique private SliceMemo horizon$slices;
+    @Unique private SliceMemo.Column horizon$known;
+    @Unique private int horizon$next, horizon$checks;
+    @Unique private long horizon$start;
+    @Unique private double[] horizon$values;
+
+    // Each column is the whole ordered sequence of interpolators, not
+    // independently cached subexpressions. Keep vanilla's outer loop and
+    // arrayInterpolationCounter: CacheOnce entries expire at the same point.
+    @Redirect(method = "fillSlice", require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/levelgen/NoiseChunk$NoiseInterpolator;fillArray("
+                    + "[DLnet/minecraft/world/level/levelgen/DensityFunction$ContextProvider;)V"))
+    private void horizon$column(@Coerce Object target, double[] out, DensityFunction.ContextProvider context) {
+        var fn = (DensityFunction)target;
+        if (!horizon$bound) {
+            horizon$bound = true;
+            if (Terrain.enabled && horizon$levels != null && cellCountXZ == 4 && cellWidth == 4
+                    && horizon$levels.slices.matches(interpolators, cellNoiseMinY, cellHeight, cellCountY + 1))
+                horizon$slices = horizon$levels.slices;
+        }
+        int x = cellStartBlockX, z = cellStartBlockZ;
+        if (horizon$slices == null || !Terrain.enabled || ((x & 15) != 0 && (z & 15) != 0)) {
+            fn.fillArray(out, context);
+            return;
+        }
+        if (target == interpolators.getFirst()) {
+            horizon$known = horizon$slices.get(x, z);
+            horizon$start = interpolationCounter;
+            horizon$next = 0;
+            horizon$values = horizon$known == null || Terrain.VERIFY || (horizon$checks++ & 31) == 0
+                    ? new double[out.length * interpolators.size()] : null;
+        }
+        var known = horizon$known;
+        if (horizon$values != null) {
+            fn.fillArray(out, context);
+            System.arraycopy(out, 0, horizon$values, horizon$next, out.length);
+        } else {
+            System.arraycopy(known.samples(), horizon$next, out, 0, out.length);
+        }
+        horizon$next += out.length;
+        if (target != interpolators.getLast()) return;
+        if (horizon$values != null) {
+            var column = new SliceMemo.Column(x, z, horizon$values, interpolationCounter - horizon$start,
+                    cellStartBlockY, inCellY, arrayIndex);
+            if (known == null) horizon$slices.put(column);
+            else horizon$slices.compare(known, column);
+        } else {
+            interpolationCounter += known.steps();
+            cellStartBlockY = known.y();
+            inCellY = known.offset();
+            arrayIndex = known.index();
+        }
+        horizon$known = null;
+        horizon$values = null;
+    }
+
     @Shadow @Final private int cellWidth, cellHeight;
     @Shadow private boolean interpolating, fillingCell;
     @Shadow private int arrayIndex;

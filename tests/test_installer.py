@@ -125,3 +125,31 @@ class InstallerTests(unittest.TestCase):
             self.assertTrue(config["server"]["online_mode"])
             self.assertTrue(config["server"]["whitelist"])
             self.assertEqual(config["server"]["bind"], "127.0.0.1")
+
+
+class FastLauncherTests(unittest.TestCase):
+    def test_windows_fast_launcher_checks_files_before_setting_all_flags(self):
+        batch = (ROOT / "start-fast.bat").read_text()
+        for name in ("mods\\horizon-terrain.jar", "horizon_terrain.dll"):
+            self.assertIn(f'if not exist "{name}" goto missing', batch)
+        for name in ("HORIZON_TERRAIN", "HORIZON_TERRAIN_PIPELINE", "HORIZON_TERRAIN_PARALLEL"):
+            self.assertLess(batch.index(f'set "{name}=on"'), batch.index("call .\\start.bat"))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux fast launcher")
+    def test_fast_requires_native_files_and_sets_all_flags(self):
+        with tempfile.TemporaryDirectory(prefix="terrain test ") as tmp:
+            game = Path(tmp)
+            fast = game / "start-fast.sh"
+            shutil.copy(ROOT / fast.name, fast)
+            (game / "mods").mkdir()
+            (game / "mods/horizon-terrain.jar").touch()
+            start = game / "start.sh"
+            start.write_text('#!/bin/sh\necho "launcher=$HORIZON_TERRAIN/$HORIZON_TERRAIN_PIPELINE/$HORIZON_TERRAIN_PARALLEL"\n')
+            start.chmod(0o700)
+            missing = subprocess.run([fast], text=True, capture_output=True)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("--native-terrain", missing.stderr)
+            self.assertNotIn("launcher=", missing.stdout)
+            (game / "libhorizon_terrain.so").touch()
+            result = subprocess.run([fast], text=True, capture_output=True, check=True)
+            self.assertIn("launcher=on/on/on", result.stdout)

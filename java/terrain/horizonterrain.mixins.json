@@ -3,5 +3,10 @@
   "minVersion": "0.8.7",
   "package": "horizon.terrain.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["CellMixin", "CornersMixin", "DensityMixin", "PaletteFactory", "TemplateMixin", "NoiseMixin", "StepMixin", "RouterMixin", "RegionMixin", "UniformMixin"]
+  "mixins": [
+    "CellMixin", "CornersMixin", "MarkerMixin", "DensityMixin", "NoiseMixin", "RouterMixin",
+    "PaletteFactory", "TemplateMixin", "UniformMixin", "SectionMixin",
+    "StepMixin", "RegionMixin", "SpreadMixin", "VeinMixin", "LayerMixin",
+    "CarverBiomeMixin", "CaveCacheMixin", "CubicMixin"
+  ]
 }

@@ -6,6 +6,7 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 
 /** Share pure, unblended preliminary surface probes within one seeded router. */
 public final class SurfaceMemo {
+    public final SliceMemo slices = new SliceMemo();
     public interface Owner { SurfaceMemo horizon$surface(); }
     static final LongAdder hits = new LongAdder();
     private record Entry(long position, double height) {}

@@ -9,8 +9,11 @@ mods. Players use the normal modpack, with no Horizon installation.
 **Performance:** NeoForge owns the world and tick loop. The supervisor
 alone does not speed up exploration. An [optional terrain experiment](docs/native-terrain.md)
 combines Rust density kernels, Java-side work reuse and an opt-in generation
-pipeline. It is off by default. Use a disposable test world to compare the
-full pack before considering it for multiplayer.
+pipeline. It is off by default. A fresh `--native-terrain` installation
+includes **`start-fast.bat`** (Windows) or **`start-fast.sh`** (Linux) to
+enable all three settings. Use a disposable test world: generation order
+and decoration can differ. See the [flight benchmark](docs/native-terrain.md#moving-frontier-benchmark)
+for results and limitations.
 
 ### Automated setup (Linux and Windows)
 

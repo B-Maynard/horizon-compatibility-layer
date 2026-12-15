@@ -1,6 +1,7 @@
 package horizon.terrain;
 
 import java.util.concurrent.atomic.LongAdder;
+import java.util.IdentityHashMap;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
 
 /** Per-worker direct-mapped cache for immutable vanilla samplers, not density graphs. */
@@ -12,6 +13,7 @@ public final class NoiseMemo {
     private final long[] xs = new long[SIZE], ys = new long[SIZE], zs = new long[SIZE];
     private final double[] values = new double[SIZE];
     private int checks, fills;
+    private final IdentityHashMap<NormalNoise, NormalPlan> plans = new IdentityHashMap<>();
 
     public static double sample(NormalNoise noise, double x, double y, double z) {
         if (!Terrain.enabled || noise.getClass() != NormalNoise.class) return noise.getValue(x, y, z);
@@ -34,7 +36,12 @@ public final class NoiseMemo {
             return expected;
         }
         if ((++fills & 4095) == 0) misses.add(4096);
-        double computed = noise.getValue(x, y, z);
+        NormalPlan plan = plans.get(noise);
+        if (plan == null && !plans.containsKey(noise)) {
+            if (plans.size() >= 256) plans.clear();
+            plans.put(noise, plan = NormalPlan.bind(noise));
+        }
+        double computed = plan == null ? noise.getValue(x, y, z) : plan.sample(noise, x, y, z);
         samplers[slot] = noise;
         xs[slot] = a;
         ys[slot] = b;

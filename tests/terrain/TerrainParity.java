@@ -86,6 +86,25 @@ public final class TerrainParity {
         }
     }
 
+    private static void noise() {
+        var rng = new Random(420042);
+        for (int octave : new int[]{-14, -4, 0, 3}) {
+            var sampler = NormalNoise.create(RandomSource.create(octave), octave, 1., 0., 0.125, -1.);
+            var plan = NormalPlan.bind(sampler);
+            if (plan == null) throw new AssertionError("Missing native sampler");
+            for (int i = 0; i < 10000; i++) {
+                double x = i < 128 ? Math.scalb(i - 64., 24) : rng.nextDouble() * 6e7 - 3e7;
+                double y = i % 3 == 0 ? -0. : rng.nextDouble() * 384 - 64;
+                double z = i % 3 == 0 ? 0. : rng.nextDouble() * 6e7 - 3e7;
+                double actual = plan.sample(sampler, x, y, z);
+                if (!Terrain.enabled || Double.doubleToRawLongBits(actual)
+                        != Double.doubleToRawLongBits(sampler.getValue(x, y, z)))
+                    throw new AssertionError("normal noise parity at octave " + octave + ", sample " + i);
+            }
+        }
+        if (NormalPlan.checks.sum() == 0) throw new AssertionError("No noise comparisons");
+    }
+
     private static void memo() {
         var first = NormalNoise.create(RandomSource.create(42), -3, 1, 2, 3);
         var second = NormalNoise.create(RandomSource.create(43), -3, 1, 2, 3);
@@ -99,17 +118,77 @@ public final class TerrainParity {
         if (NoiseMemo.hits.sum() == 0) throw new AssertionError("no sampler reuse");
     }
 
+    private static void lattice() {
+        var first = new SliceMemo();
+        var second = new SliceMemo();
+        var column = new SliceMemo.Column(-16, 48, new double[]{1., -0.}, 127, 320, 0, 48);
+        first.put(column);
+        if (second.get(-16, 48) != null || first.get(-16, 48) != column
+                || first.get(0, 48) != null || first.get(-16, -48) != null)
+            throw new AssertionError("lattice escaped its owner or coordinates");
+        for (int x = -5000; x < 5000; x++)
+            first.put(new SliceMemo.Column(x, 64, new double[]{x}, 1, 0, 0, 0));
+        for (int x = -5000; x < 5000; x++) {
+            var cached = first.get(x, 64);
+            if (cached != null && cached.samples()[0] != x) throw new AssertionError("colliding lattice slots");
+        }
+        if (first.matches(List.of(new Object()), 0, 8, 49)) throw new AssertionError("accepted unknown sampler");
+    }
+
+    private static void decoration() {
+        var ready = new ArrayDeque<Runnable>();
+        var order = new StringBuilder();
+        var queue = new DecorationQueue(ready::add, 3);
+        long[] none = {};
+        long[] structure = { 43L, 500L };
+        queue.schedule(-2, -2, 1, structure, () -> order.append('a'));
+        queue.schedule(0, 0, 1, none, () -> order.append('b')); // diagonal collision
+        queue.schedule(2, 0, 1, none, () -> order.append('c')); // blocked by pending b
+        queue.schedule(30, 40, 1, new long[]{500L}, () -> order.append('d')); // distant structure
+        queue.schedule(-2, 0, 0, none, () -> order.append('e')); // independent light
+        queue.schedule(-2, -1, 0, none, () -> order.append('f')); // touches a
+        if (ready.size() != 2) throw new AssertionError("unsafe or serialized decoration");
+        ready.removeLast().run();
+        if (ready.size() != 1 || !order.toString().equals("e")) throw new AssertionError("light conflict");
+        ready.remove().run();
+        if (ready.size() != 3) throw new AssertionError("conflict not released");
+        while (!ready.isEmpty()) ready.remove().run();
+        if (!order.toString().equals("eabdfc")) throw new AssertionError(order);
+
+        queue.schedule(0, 0, 1, none, () -> { throw new IllegalStateException("test"); });
+        queue.schedule(0, 0, 1, none, () -> order.append('g'));
+        try {
+            ready.remove().run();
+            throw new AssertionError("failure swallowed");
+        } catch (IllegalStateException expected) {
+            ready.remove().run();
+        }
+        queue.schedule(-30, -40, 1, structure, () -> {});
+        queue.schedule(30, 40, 1, new long[]{501L}, () -> {});
+        if (ready.size() != 2) throw new AssertionError("independent structures serialized");
+        while (!ready.isEmpty()) ready.remove().run();
+
+        var closing = new DecorationQueue(task -> {
+            throw new java.util.concurrent.RejectedExecutionException();
+        }, 1);
+        closing.schedule(0, 0, 0, none, () -> order.append('h'));
+        if (!order.toString().endsWith("gh")) throw new AssertionError("lost task");
+    }
+
     public static void main(String[] args) {
         if (args.length == 1 && args[0].equals("disabled")) {
             if (Terrain.enabled) throw new AssertionError("Unexpectedly enabled native terrain");
             return;
         }
         if (!Terrain.enabled) throw new AssertionError("No library");
+        noise();
         if (args.length == 1 && args[0].equals("plans")) {
+            lattice();
+            decoration();
             templates();
             memo();
             if (!Terrain.enabled) throw new AssertionError("verification failed");
-            System.out.println("Structure bounds and sampler isolation passed");
+            System.out.println("Decoration scheduling, structure bounds and sampler isolation passed");
             return;
         }
         var rand = new Random(420042);

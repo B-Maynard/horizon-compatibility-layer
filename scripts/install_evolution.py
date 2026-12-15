@@ -132,7 +132,7 @@ def main():
     parser.add_argument("--eula-file", type=Path, help="existing accepted eula.txt")
     parser.add_argument("--accept-eula", action="store_true", help="I agree to https://www.minecraft.net/en-us/eula")
     parser.add_argument("--native-terrain", action="store_true",
-                        help="include experimental terrain library; opt in at runtime with HORIZON_TERRAIN")
+                        help="include experimental terrain library; also install the opt-in start-fast launcher")
     args = parser.parse_args()
     destination = args.dir.absolute()
     if destination.exists() or destination.is_symlink():
@@ -168,6 +168,9 @@ def main():
         shutil.copy(supervisor, game / supervisor.name)
         start = "start.bat" if EXE else "start.sh"
         shutil.copy(ROOT / start, game / start)
+        if args.native_terrain:
+            fast = "start-fast.bat" if EXE else "start-fast.sh"
+            shutil.copy(ROOT / fast, game / fast)
         destination.parent.mkdir(parents=True, exist_ok=True)
         if destination.exists() or destination.is_symlink():
             raise SystemExit(f"Destination appeared during setup: {destination}")
@@ -177,6 +180,8 @@ def main():
             shutil.rmtree(game)
     print(f"Installed {PACK['pack']} {PACK['version']}. Review {destination / 'server.toml'}")
     print("Start with", destination / start)
+    if args.native_terrain:
+        print("Experimental terrain + parallel pipeline (test worlds only):", destination / fast)
 
 
 if __name__ == "__main__":

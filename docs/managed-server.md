@@ -154,11 +154,13 @@ In the full-pack profile the Rust supervisor starts Java and handles server
 management. It is not on the path from requesting a chunk to generating its
 terrain. Switching supervisor build modes won't move that work to Rust.
 For faster exploration, see [experimental native terrain](native-terrain.md).
-Use a fresh `--native-terrain` install and verify first. The full experimental
-profile uses **both** `HORIZON_TERRAIN=on` and
-`HORIZON_TERRAIN_PIPELINE=on`; the standard install enables neither.
-The [benchmark](native-terrain.md#reproducing-the-checks) has a 3×
-throughput gate and checks the generated saves.
+Use a fresh, disposable `--native-terrain` install and verify first.
+Its `start-fast.bat` or `start-fast.sh` requests `HORIZON_TERRAIN=on`,
+`HORIZON_TERRAIN_PIPELINE=on` and `HORIZON_TERRAIN_PARALLEL=on`.
+Check for `[Horizon terrain] mode=on pipeline=true parallel=true` at startup.
+Standard launchers do not set those variables. The
+[flight benchmark](native-terrain.md#moving-frontier-benchmark) checks saved
+chunks and measures exploration separately from cold startup.
 
 If exploration outpaces generation, try changing the existing `view_distance`
 in `[server]` in `Evolution2/server.toml` from 10 to 8 and restart. This

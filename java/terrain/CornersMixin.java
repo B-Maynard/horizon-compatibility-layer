@@ -6,7 +6,13 @@ import net.minecraft.world.level.levelgen.NoiseChunk;
 import org.spongepowered.asm.mixin.*;
 
 @Mixin(targets = "net.minecraft.world.level.levelgen.NoiseChunk$NoiseInterpolator")
-abstract class CornersMixin implements CavePlan.Corners, Interpolation.Sample {
+abstract class CornersMixin implements CavePlan.Corners, Interpolation.Sample, SliceMemo.Key {
+    @Unique private Object horizon$marker;
+    public Object horizon$source() { return horizon$marker; }
+    public void horizon$source(Object source) {
+        if (horizon$marker == null) horizon$marker = source;
+    }
+
     @Shadow private double value;
     @Shadow private void updateForY(double y) { throw new AssertionError(); }
     @Shadow private void updateForX(double x) { throw new AssertionError(); }

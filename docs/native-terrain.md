@@ -36,33 +36,41 @@ Do not copy it or the mod to clients. The default installer without
    shutdown report for `checked` greater than zero, `accelerated=0`,
    `dispatched=0` and `enabled=true`. A native-access warning from Java 25
    alone doesn't mean the library failed.
-2. To test **both** terrain acceleration and overlapping generation stages,
-   start again with these settings. Explore **new** terrain, not the same
-   area you used for verification.
+2. Stop verification first. To try **all three** accelerators, launch the
+   new installation's fast script. Explore **new** terrain, not the chunks
+   used for verification.
 
    **Windows PowerShell**
 
    ```powershell
-   $env:HORIZON_TERRAIN = "on"
-   $env:HORIZON_TERRAIN_PIPELINE = "on"
-   .\TerrainTest\start.bat
+   .\TerrainTest\start-fast.bat
    ```
 
    **Linux**
 
    ```sh
-   HORIZON_TERRAIN=on HORIZON_TERRAIN_PIPELINE=on ./TerrainTest/start.sh
+   ./TerrainTest/start-fast.sh
    ```
 
-3. Check the shutdown report for `enabled=true` and positive `accelerated`,
-   `tailCells` and `dispatched` counts. These count operations across the
-   whole run **including spawn**, not distinct chunks. The pipeline is a
-   separate opt-in; omit it or use `HORIZON_TERRAIN_PIPELINE=off` to retain
-   the original scheduling. It never runs in `verify` mode.
-4. To disable both, set `HORIZON_TERRAIN=off` and restart. To remove the
-   hooks altogether, stop and remove the two optional files. Neither action
-   undoes saved changes. Environment variables set in PowerShell remain in
-   that session; set both explicitly on each launch.
+   These launchers check for the terrain mod and native library and set
+   `HORIZON_TERRAIN=on`, `HORIZON_TERRAIN_PIPELINE=on` and
+   `HORIZON_TERRAIN_PARALLEL=on` for that launch. If you installed an older
+   build, use a **new directory** and rerun the installer from the updated
+   checkout. Copying just the launcher won't update the add-on.
+3. Look for **`[Horizon terrain] mode=on pipeline=true parallel=true`**
+   after server startup. On shutdown, expect `enabled=true` and positive
+   `accelerated`, `tailCells`, `dispatched` and `overlaps` counts after
+   exploring. These measure operations across the whole run **including
+   spawn**, not distinct chunks. Overlaps count jobs admitted while another
+   was outstanding, not the number of threads running simultaneously.
+4. To disable parallel decoration and surfaces, use the ordinary
+   `start.bat` or `start.sh` with just the first two settings on and
+   `HORIZON_TERRAIN_PARALLEL=off`. Set `HORIZON_TERRAIN_PIPELINE=off` too
+   to retain Minecraft scheduling. Neither scheduler runs in `verify`.
+   To disable all acceleration set `HORIZON_TERRAIN=off` and use the
+   ordinary launcher. PowerShell retains variables set in that session.
+   To remove the hooks altogether, stop and remove the two optional files.
+   Neither action undoes saved changes.
 
 **Use disposable worlds.** Verification checks calculations, not whether
 every mod is safe with overlapping stages. Scheduling can change decoration
@@ -99,8 +107,8 @@ each server, mod update and data-pack change.
   dispatches the kernel for the current CPU. The **double-precision**
   interpolation and density arithmetic are new Rust code for 26.1.2.
   Substituting Horizon's 26.3 single-precision interpolation would change
-  rounding. The original noise sources, custom structures, ores and
-  decoration are not replaced.
+  rounding. Java still owns the seed, sampler configuration, structure
+  placement, ores and decoration.
 * `ColumnPlan` is a separate Java optimization for the sum of a vertical
   gradient and a horizontal expression. It caches the latter by exact X/Z
   within one chunk. Only known pure arithmetic and the reviewed X/Z
@@ -120,6 +128,25 @@ each server, mod update and data-pack change.
   owned by the seeded `RandomState`. This assumes the underlying surface
   expression is deterministic at each coordinate. The test pack exercises
   this assumption in `verify`; do not assume it for an arbitrary mod.
+* `NormalPlan` takes the running game's two Perlin banks, including their
+  actual permutation tables and octave weights. Rust evaluates all active
+  octaves in one call on a noise-cache miss. Only vanilla samplers with
+  recognized layouts qualify. The call preserves the order of the two
+  sums and Java applies the final scale. `normalChecks` counts comparisons
+  with the original sampler.
+* `SliceMemo` shares the 4-block sampling grid on **edges** between
+  unblended chunks, never completed blocks or decorated terrain. Each
+  `RandomState` has its own bounded table. The ordered identities of
+  the original interpolated expressions, vertical layout, X and Z must
+  match. Unknown density functions and structure-dependent expressions
+  are excluded. The cache restores the Java sampling cursor too. Compare
+  `latticeChecks` with `latticeHits` in verification mode.
+* Two optional adapters handle shared work in this pack. For YUNG's API
+  6.1.3, `CubicMixin` reuses horizontal rows while moving up a cubic noise
+  column. It calls the mod's own hash, floor and interpolation methods;
+  `cubicChecks` counts comparisons against its full evaluation. The
+  separate Better Caves 4.1.2 adapter is described below. Neither requires
+  editing a mod JAR or adding client software.
 * For large, bounded, single-palette worldgen structures, `TemplateBounds`
   filters the placement view in the original order before copying NBT and
   processing blocks. Only the reviewed ignore-block and jigsaw replacement
@@ -127,6 +154,13 @@ each server, mod update and data-pack change.
   included. The shared template is untouched. The add-on also reuses
   completed carver dependencies for a feature pass and avoids decoding
   thousands of identical zero indices when serializing uniform palettes.
+* The layer-placement search resolves one chunk per vertical scan, not
+  once per block, for standard protochunks. Verification compares its
+  answer with Minecraft's. The add-on also shortens common unchecked
+  section writes and sculk vein searches during generation. The latter
+  preserve face order, skip solid candidates and reuse a failed same-space
+  test only until the next placement attempt. These shortcuts are off in
+  verification mode.
 * `GenerationPipeline` passes the original Minecraft tasks and completion
   futures through the existing worker pool. Structure starts, surfaces,
   carvers and features each have a serial queue; features and light
@@ -136,6 +170,21 @@ each server, mod update and data-pack change.
   and loading paths keep the original scheduling. The queues rely on
   the current tasks' synchronous mutation phases. Mods sharing mutable
   state across stages or changing the tasks can invalidate that assumption.
+* With `HORIZON_TERRAIN_PARALLEL=on` **and** the pipeline active, eligible
+  surface work goes to Minecraft's worker pool. A separate pool allows
+  up to one feature/light setup job per two visible processors (minimum
+  one, maximum five), plus two carving lanes. Idle workers time out.
+  Features reserve a 3×3 area, light setup its center. Jobs whose areas
+  overlap or whose structure references include the same origin chunk
+  cannot run together. The oldest pending job also reserves its area.
+* Structure starts remain serial. The second carving lane is enabled
+  only after protecting Minecraft's shared biome initialization, making
+  the reviewed Better Caves controller's visited set concurrent and
+  completing its first carve. The layer checks the configured carvers
+  for the dimension's possible biomes. Unsupported implementations retain
+  serial carving. Look for `parallel carvers:` and a nonzero `extraCarvers`
+  count. Distant jobs can still share mod state. None of these checks
+  establish thread safety for arbitrary mods.
 
 ## Reproducing the checks
 
@@ -146,7 +195,8 @@ Minecraft's `Mth.lerp3`. It covers both cell sizes, both expression variants,
 range boundaries, signed zero, unsafe input sizes, extreme values and missing
 library fallback, with scalar and automatic CPU dispatch. Additional checks
 exercise spline tails, every rotation/mirror pair with a nonzero pivot and
-separate noise samplers.
+separate noise samplers, negative and wrapped noise coordinates, isolation
+between seeded caches, and scheduling of conflicting writers.
 
 ```sh
 scripts/test-terrain TerrainTest
@@ -176,7 +226,97 @@ biomes, structure starts and selected block overlap, **not** byte equality
 of saves. Structure decoration order can change between independent runs.
 Keep the printed run directory for logs, saves and Java Flight Recordings.
 
-### Full-pack results (Linux x86-64)
+### Moving frontier benchmark
+
+```sh
+scripts/test-terrain TerrainTest --flight
+# To test another 3x over the previous accelerator instead of over stock:
+scripts/test-terrain TerrainTest --flight --reference TerrainPrevious --min-speedup 3
+```
+
+For `TerrainPrevious`, keep an installation from commit `393c862`. Only
+its terrain JAR and library are used. The optional fourth run enables the
+previous accelerator and pipeline. The new run defaults to all three
+settings. Use `--processors N` to repeat with a different number of
+processors visible to Java. It applies to **all** modes; never compare
+runs with different processor settings to calculate speedup.
+The test-only ticket driver is compiled into disposable copies,
+never distributed by the installer. It waits 200 ticks, warms up 21×21
+chunks starting at chunk (615, 615), then advances east 48 columns, keeping
+up to six upcoming columns in flight. Each column must be available at full
+status before the frontier passes it. The clock includes waiting for the
+first column. All 1,449 warmup and route chunks must also be full on disk.
+This measures sustained generation, not player networking, rendering or
+a multiplayer stress test. No chunks are pregenerated outside the run.
+
+#### Flight results (Evolution 2 1.12.0, Linux x86-64)
+
+Measured on a Ryzen 7 5700U, with six processors visible to Java 25, a
+6,144 MiB heap, flight recording enabled, view/simulation distances 10
+and seed 420042. The table shows individual fresh runs, not averages.
+The gap columns measure the wait between completed 21-chunk strips,
+including the initial wait. Several strips can finish on the same tick.
+
+| Managed mode | 1,008 chunks | Chunks/s | 95th percentile gap | Longest gap |
+| --- | ---: | ---: | ---: | ---: |
+| No terrain add-on | 109.089 s | 9.24 | 13.90 s | 16.25 s |
+| No terrain add-on, second run | 112.356 s | 8.97 | 14.40 s | 18.05 s |
+| Previous add-on + pipeline (`393c862`) | 53.852 s | 18.72 | 4.70 s | 7.29 s |
+| First parallel scheduler (development) | 35.300 s | 28.55 | 2.00 s | 3.37 s |
+| New add-on + pipeline + parallel | 27.950 s | 36.06 | 1.35 s | 2.70 s |
+| New add-on, clean install repeat | 27.298 s | 36.93 | 1.44 s | 2.60 s |
+
+This is **1.93–1.97× over the previous accelerated build** and **3.90–4.00×
+over the first unmodified run**. It does **not** meet the additional 3× goal
+(17.951 seconds or less). The `--reference` example above is a target
+check, not an expected pass. The 95th-percentile wait between frontiers
+improved by 3.26–3.48×; that is **not** the throughput ratio.
+
+The CPU and heap settings were unchanged between the runs in the table.
+`-XX:ActiveProcessorCount=6` controls JVM ergonomics, **not CPU affinity**.
+The host has 16 logical CPUs. The new build added up to five worker
+threads for synchronous writers in addition to Minecraft's background
+pool. On this run Java and GC threads together used about 277 CPU-seconds
+over the 27.95-second interval. Don't extrapolate these results to a
+machine limited to six hardware threads.
+
+A separate trial of compact Java object headers with G1's adaptive
+occupancy threshold disabled took 27.001 s. Its 95th-percentile gap
+was worse (1.49 s). That trial changed JVM options and is not included
+in the comparison or enabled in either launcher.
+
+In the clean-install repeat, about 31% of recorded worker samples were
+in density evaluation and block filling, 27% in feature generation, 10%
+in surfaces and 9% in carvers. These are sampling shares, not wall times;
+work overlaps. The remaining gap is 36.93 vs 56.15 chunks/s.
+
+The first accelerated parallel run with the new kernels recorded 15,743 edge-cache hits, 251,968 native
+sampler comparisons, 42,346 cubic comparisons and 952 tasks on the second
+carving lane, including startup. Checks in accelerated mode are sampled.
+
+The separate Java-output verification run checked 6,168,268 cave calls,
+80,409,519 normal noise evaluations, 43,358,944 cubic samples and all
+15,644 edge-cache hits without detecting a mismatch. It published no
+native results and dispatched no parallel jobs. These checks do not
+validate concurrent scheduling.
+
+**The strict save comparison failed.** Both unmodified runs, the previous
+accelerator, verification and both new accelerated runs saved the 1,449
+requested chunks as full and matched 2,258 spawn pyramid block entities
+by type and position. Comparing either accelerated run to the first
+unmodified run matched spawn, all 3,371,520 comparable biome cells and
+144 structure starts. In 1,475 shared full chunks, overlap for stone/deepslate/water was
+98.4%/98.5%/99.9% in both comparisons. Comparing the two unmodified runs gave
+98.5%/98.6%/99.9%. Sculk overlap was 39.6–39.9% vs 39.4% between unmodified runs.
+Of 226,089 differing positions involving deepslate between unmodified
+and the 27.950 s run, 193,199 had sculk in the other world. For the two
+unmodified runs, those counts were 222,145 and 193,846 respectively.
+The harness retains Horizon's 99% floor and returns a failure for these
+saves. Similar variance without the add-on is not proof of equivalent
+mod behavior. These are experimental timings, not a multiplayer safety
+certification.
+
+### Cold full-pack results (Linux x86-64)
 
 The fixed workload is 289 requested chunks at (10000, 10000), a 128-block
 square radius around that center. Timings are from Chunky's task start to
