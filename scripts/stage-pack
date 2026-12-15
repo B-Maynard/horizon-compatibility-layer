@@ -78,6 +78,8 @@ def checked(f):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-only", action="store_true")
+    parser.add_argument("--stage-parent", type=Path, default=ROOT / ".work",
+                        help="parent directory for the fresh working copy")
     parser.add_argument("--client", action="store_true", help="also include client-only mods, resource packs and shaders")
     args = parser.parse_args()
     selected = files(args.client)
@@ -95,7 +97,8 @@ def main():
     if len(resolved) != len(sources):
         raise SystemExit(f"Missing {len(sources) - len(resolved)} distinct files")
     if not args.cache_only:
-        game = Path(tempfile.mkdtemp(prefix="evolution-", dir=ROOT / ".work"))
+        args.stage_parent.mkdir(parents=True, exist_ok=True)
+        game = Path(tempfile.mkdtemp(prefix="evolution-", dir=args.stage_parent.resolve()))
         for f in selected:
             dest = game / f["path"] / f["name"]
             if not dest.resolve().is_relative_to(game) or dest.exists():

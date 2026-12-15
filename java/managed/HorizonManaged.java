@@ -43,8 +43,12 @@ public final class HorizonManaged {
         byte[] secret = new byte[32];
         new SecureRandom().nextBytes(secret);
         String token = HexFormat.of().formatHex(secret);
-        var tmp = Files.createTempFile(ENDPOINT.getParent(), "engine", ".tmp",
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        // On Windows inherit the private server directory ACL; POSIX attributes
+        // are not supported by the Windows filesystem provider.
+        var tmp = ENDPOINT.getFileSystem().supportedFileAttributeViews().contains("posix")
+                ? Files.createTempFile(ENDPOINT.getParent(), "engine", ".tmp",
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+                : Files.createTempFile(ENDPOINT.getParent(), "engine", ".tmp");
         Files.writeString(tmp, JSON.toJson(Map.of("port", socket.getLocalPort(), "token", token)));
         Files.move(tmp, ENDPOINT, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         Thread.startVirtualThread(() -> {

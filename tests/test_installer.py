@@ -1,0 +1,88 @@
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+import zipfile
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
+    import install_evolution as installer
+
+
+class InstallerTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="server test ")
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+
+    def invoke(self, *args):
+        return subprocess.run([sys.executable, ROOT / "scripts/install_evolution.py",
+                               "--dir", self.folder / "server", *args],
+                              stdin=subprocess.DEVNULL, text=True, capture_output=True)
+
+    def test_refuses_unaccepted_eula_without_staging(self):
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("EULA acceptance required", result.stderr)
+        self.assertFalse((self.folder / "server").exists())
+
+    def test_existing_world_is_not_reinstalled(self):
+        world = self.folder / "server/world"
+        world.mkdir(parents=True)
+        (world / "level.dat").write_bytes(b"save")
+        result = self.invoke()
+        self.assertIn("Refusing to replace", result.stderr)
+        self.assertEqual((world / "level.dat").read_bytes(), b"save")
+
+    def test_requires_full_matching_jdk(self):
+        for tool in ("java", "javac"):
+            path = self.folder / "bin" / (tool + installer.EXE)
+            path.parent.mkdir(exist_ok=True)
+            path.touch()
+        self.assertFalse(installer.is_jdk(self.folder))
+        (self.folder / "bin" / ("jar" + installer.EXE)).touch()
+        for versions, expected in [((25, 25, 25), True), ((21, 21, 21), False), ((25, 21, 25), False)]:
+            replies = [subprocess.CompletedProcess([], 0, f"{tool} {version}.0.2")
+                       for tool, version in zip(("openjdk", "javac", "jar"), versions)]
+            with patch.object(subprocess, "run", side_effect=replies):
+                self.assertEqual(installer.is_jdk(self.folder), expected)
+
+    def test_corrupt_java_download_does_not_replace_cache(self):
+        archive = self.folder / "runtime.zip"
+        archive.write_bytes(b"old")
+
+        def corrupt(args, **kwargs):
+            Path(args[args.index("-o") + 1]).write_bytes(b"wrong")
+
+        with patch.object(subprocess, "run", side_effect=corrupt):
+            with self.assertRaisesRegex(SystemExit, "SHA-256 mismatch"):
+                installer.verified("https://invalid.test/jdk", hashlib.sha256(b"ok").hexdigest(), archive)
+        self.assertEqual(archive.read_bytes(), b"old")
+
+    def test_windows_private_jdk_extracts_to_server_relative_runtime(self):
+        archive = self.folder / "temurin.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            for tool in ("java", "javac", "jar"):
+                z.writestr(f"jdk-25/bin/{tool}.exe", tool)
+        game = self.folder / "server"
+        game.mkdir()
+        with patch.object(installer.platform, "system", return_value="Windows"), \
+                patch.object(installer.platform, "machine", return_value="AMD64"), \
+                patch.object(installer, "verified", return_value=archive), \
+                patch.object(installer, "is_jdk", return_value=True):
+            runtime = installer.private_jdk(game)
+        self.assertEqual(runtime, game / "runtime")
+        self.assertEqual((runtime / "bin/java.exe").read_text(), "java")
+
+    def test_config_uses_java_directly_without_26_3_assets(self):
+        for path in ("runtime/bin/java", "runtime/bin/java.exe", "C:/Program Files/Java/bin/java.exe"):
+            config = tomllib.loads(installer.server_config(path))
+            self.assertEqual(config["engine"]["path"], path)
+            self.assertNotIn("resources", config["engine"])
+            self.assertTrue(config["server"]["online_mode"])
+            self.assertTrue(config["server"]["whitelist"])
+            self.assertEqual(config["server"]["bind"], "127.0.0.1")

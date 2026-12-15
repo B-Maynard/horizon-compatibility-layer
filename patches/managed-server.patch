@@ -1,0 +1,96 @@
+--- a/crates/horizon-server/src/supervisor.rs
++++ b/crates/horizon-server/src/supervisor.rs
+@@ -236,9 +236,17 @@
+     signals::install();
+     let config = Config::load(dir)?;
+     let program = launch::program(&config, dir)?;
+-    let resources = launch::resources(&config, dir, Some(&program))?;
+-    // Half-copied game files would only crash the engine again at every restart: name what is missing.
+-    engine::check_prepared(&resources)?;
++    let evolution = std::env::var_os("HORIZON_EVOLUTION").is_some_and(|v| v == "1");
++    let resources = if evolution {
++        if config.proxy.enabled {
++            return Err("Evolution 2 does not support the Horizon proxy".into());
++        }
++        dir.join("libraries")
++    } else {
++        let resources = launch::resources(&config, dir, Some(&program))?;
++        engine::check_prepared(&resources)?;
++        resources
++    };
+     // A game the system can't load would only crash again at every restart: say why at once.
+     engine::check_starts(&program)?;
+     let _lock = lock(dir)?;
+@@ -299,7 +307,12 @@
+         if let Some(w) = apply_queued(&shared, dir, &config) {
+             watch = Some(w);
+         }
+-        if let Ok(found) = launch::program_in(&config, dir, shared.install.as_ref())
++        if evolution {
++            if !config.server.online_mode || config.server.accept_older_clients || config.transfer.enabled {
++                return Err("Evolution 2 requires online mode, no translation and no transfers".into());
++            }
++            program = launch::program(&config, dir)?;
++        } else if let Ok(found) = launch::program_in(&config, dir, shared.install.as_ref())
+             && let Ok(found_resources) = launch::resources(&config, dir, Some(&found))
+         {
+             (program, resources) = (found, found_resources);
+@@ -307,7 +320,13 @@
+         let written = config
+             .write_properties(dir)
+             .map_err(|e| format!("server.properties: {e}"))?;
+-        prepare_world(&shared, dir, &config)?;
++        if evolution {
++            // Mirror the supervisor's settings before Default Server Properties runs.
++            std::fs::copy(dir.join("server.properties"), dir.join("default-server.properties"))
++                .map_err(|e| format!("default-server.properties: {e}"))?;
++        } else {
++            prepare_world(&shared, dir, &config)?;
++        }
+         note(
+             &shared,
+             "INFO",
+--- a/crates/horizon-server-launch/src/lib.rs
++++ b/crates/horizon-server-launch/src/lib.rs
+@@ -190,17 +190,31 @@
+     // control endpoint in `srv/srv/.horizon`, which doesn't exist.
+     let dir = std::path::absolute(dir)?;
+     let resources = std::path::absolute(resources)?;
+-    let mut command = Command::new(program);
++    let mut command = Command::new(std::path::absolute(program)?);
++    if std::env::var_os("HORIZON_EVOLUTION").is_some_and(|v| v == "1") {
++        let args = if cfg!(windows) { "win_args.txt" } else { "unix_args.txt" };
++        let args = format!("libraries/net/neoforged/neoforge/26.1.2.130/{args}");
++        if !dir.join(&args).is_file() || !dir.join("mods/horizon-managed.jar").is_file() {
++            return Err(io::Error::new(io::ErrorKind::NotFound, "Incomplete Evolution 2 installation"));
++        }
++        let heap = std::env::var("HORIZON_PACK_HEAP_MIB").unwrap_or_else(|_| "8192".into());
++        let heap: u32 = heap.parse().map_err(|_| {
++            io::Error::new(io::ErrorKind::InvalidInput, "Invalid HORIZON_PACK_HEAP_MIB")
++        })?;
++        command.arg("-Dterminal.jline=false").arg(format!("-Xmx{heap}m"))
++            .arg(format!("@{args}")).arg("--nogui");
++    } else {
++        command
++            .arg("--resources")
++            .arg(resources)
++            .arg("--control-socket")
++            .arg(control_path(&dir));
++        if let Some(transfers) = transfers {
++            command.arg("--transfers").arg(transfers);
++        }
++        command.args(["--dedicated", "--nogui"]);
++    }
+     command
+-        .arg("--resources")
+-        .arg(resources)
+-        .arg("--control-socket")
+-        .arg(control_path(&dir));
+-    if let Some(transfers) = transfers {
+-        command.arg("--transfers").arg(transfers);
+-    }
+-    command
+-        .args(["--dedicated", "--nogui"])
+         .current_dir(&dir)
+         .env("HORIZON_NO_AUDIO", "1")
+         .stdin(Stdio::piped())

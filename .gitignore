@@ -3,3 +3,4 @@
 *.class
 hs_err_pid*.log
 __pycache__/
+/Evolution2/

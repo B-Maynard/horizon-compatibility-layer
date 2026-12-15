@@ -6,13 +6,23 @@ Horizon supervises the server. The compatibility layer connects Horizon to
 NeoForge, which runs the world and the unmodified **FTB Evolution 2 1.12.0**
 mods. Players use the normal modpack, with no Horizon installation.
 
-**New checkout?** Follow [one-time Linux setup](docs/managed-server.md#prepare-once)
-first. If `.work/evolution-server/server.toml` already exists, skip setup.
-From the repository root, with JDK 25 on your PATH or `JAVA_HOME` set:
+### Automated setup (Linux and Windows)
 
-```sh
-scripts/evolution run
-```
+Start in a checkout of this repository. Install **Python 3.12+, Git, curl,
+Rust/Cargo 1.95+ and a native C/C++ build toolchain** first. See
+[platform prerequisites and setup](docs/managed-server.md#automated-install).
+No separate Minecraft 26.3 installation or system Java installation is needed.
+
+| Action | Linux | Windows (PowerShell) |
+| --- | --- | --- |
+| Install once | `./install.sh` | `.\install.bat` |
+| Start | `./start.sh` | `.\start.bat` |
+| Check status from another terminal | `./start.sh status` | `.\start.bat status` |
+
+The installer asks about the Minecraft EULA, builds Horizon's supervisor,
+downloads the pinned server pack and NeoForge, and installs the bridge.
+It reuses a detected JDK 25 or puts a verified private copy under
+`Evolution2/runtime/`. Pass `--private-java` to force the local copy.
 
 Wait for `[Horizon/INFO]: Done (NeoForge control ready)`, then enter
 `whitelist add YourMinecraftName` in the server console. Launch **FTB
@@ -20,6 +30,10 @@ Evolution 2 1.12.0** and choose **Multiplayer → Direct Connection**.
 Use `127.0.0.1:25565` on the server machine. For other computers,
 [configure the LAN address](docs/managed-server.md#run-and-invite-players)
 before starting. Type `stop` in the console to save and shut down.
+
+**Existing Linux installation in `.work/evolution-server`?** Keep using
+`scripts/evolution run`. The automated installer creates a separate world;
+it does not migrate or replace the old one.
 
 ## Experimental Rust simulation with JNI
 
