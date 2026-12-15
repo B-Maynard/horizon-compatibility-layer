@@ -162,6 +162,11 @@ def horizon(game, claim, decisions, context_env=None, registration=None):
     prefix = "chunks" if context else "actors"
     if registration:
         prefix = "network"
+    if context:
+        java_options = [option for option in os.environ.get("JAVA_TOOL_OPTIONS", "").split()
+                        if not option.startswith("-Dterminal.jline=")]
+        java_options.append("-Dterminal.jline=false")
+        env = dict(env, JAVA_TOOL_OPTIONS=" ".join(java_options))
     for phase, visits in cases:
         with patch.dict(os.environ, HORIZON_JAVA_TRACE="1", **env):
             if not context:

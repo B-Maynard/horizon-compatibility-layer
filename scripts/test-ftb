@@ -223,6 +223,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", choices=["stock", "embedded", "live", "actors", "sessions", "chunks", "guards", "registry", "chisel"])
     args = parser.parse_args()
+    if args.only != "stock":
+        java_options = [option for option in os.environ.get("JAVA_TOOL_OPTIONS", "").split()
+                        if not option.startswith("-Dterminal.jline=")]
+        java_options.append("-Dterminal.jline=false")
+        os.environ["JAVA_TOOL_OPTIONS"] = " ".join(java_options)
     run = Path(tempfile.mkdtemp(prefix="ftb-", dir=work))
     print(run, flush=True)
     for check in (stock, embedded, live, actors, sessions, chunks, guards, registry, chisel):

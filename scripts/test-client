@@ -229,6 +229,10 @@ def run(stock, commands, registry):
                           HORIZON_NEOFORGE_CLASSPATH=opts[opts.index("-classpath") + 1])
         shutil.copyfile(NEO / "context.jar", folder / "mods/context.jar")
         command = [work / "engine-bin/horizon-engine", "--resources", work / "resources", "--dedicated", "--nogui"]
+        java_options = [option for option in os.environ.get("JAVA_TOOL_OPTIONS", "").split()
+                        if not option.startswith("-Dterminal.jline=")]
+        java_options.append("-Dterminal.jline=false")
+        os.environ["JAVA_TOOL_OPTIONS"] = " ".join(java_options)
     server = Server(command, folder, "server")
     try:
         server.wait_for(r"Done \(", timeout=300)

@@ -37,6 +37,13 @@ def serve(folder, case, engine, listener=None, load=False, extra_mods=()):
         neo_dir = work / pins["NEO_DIR"]
         print(f'{case}: NeoForge {pins["NEOFORGE"]}, wire protocol {protocol}', flush=True)
     configure(folder, port)
+    if case == "embedded":
+        # NeoForge's terminal appender starts `tty`; disable JLine for our piped
+        # server harness so its embedded JVM does not wait on a reaper thread.
+        options = [option for option in os.environ.get("JAVA_TOOL_OPTIONS", "").split()
+                   if not option.startswith("-Dterminal.jline=")]
+        options.append("-Dterminal.jline=false")
+        os.environ["JAVA_TOOL_OPTIONS"] = " ".join(options)
     if case == "embedded" and protocol == 775:
         with (folder / "server.properties").open("a") as config:
             config.write("horizon-accept-older-clients=true\n")

@@ -28,6 +28,13 @@ def sandbox(game):
         "--ro-bind", home, "/jdk", "--bind", game, "/game",
         "--ro-bind", NEO / "libraries", "/game/libraries", "--chdir", "/game"
     ]
+    # Debian/Ubuntu OpenJDK symlinks security data outside JAVA_HOME. Expose only
+    # those read-only target directories so Java works without mounting all /etc.
+    for link in (home / "conf/security/java.security", home / "lib/security/cacerts"):
+        if link.is_symlink():
+            target = link.resolve()
+            if not target.is_relative_to(home):
+                command.extend(["--ro-bind", target.parent, target.parent])
     env = dict(HOME="/tmp", PATH="/jdk/bin:/usr/bin", JAVA_HOME="/jdk", LANG="C.UTF-8",
                XDG_DATA_HOME="/tmp/data", XDG_CONFIG_HOME="/tmp/config", HORIZON_HOME="/tmp/horizon",
                HORIZON_LAUNCHER_HOME="/tmp/launcher", HORIZON_LAUNCHER_NO_SELF_UPDATE="1", HORIZON_NO_AUDIO="1")
