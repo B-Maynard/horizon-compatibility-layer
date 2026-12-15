@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+eval "$(HORIZON_TARGET=26.1.2 python3 scripts/neo_profile.py)"
+: "${JAVA_HOME:?Set JAVA_HOME to JDK 25}"
+libs=".work/$NEO_DIR/libraries/net/neoforged"
+cp=$(awk '/^-classpath$/{getline;print;exit}' "$libs/neoforge/$NEOFORGE/unix_args.txt")
+cp=${cp//libraries\//.work\/$NEO_DIR\/libraries\/}
+cp+=":$libs/minecraft-server-patched/$NEOFORGE/minecraft-server-patched-$NEOFORGE.jar"
+cp+=":$libs/neoforge/$NEOFORGE/neoforge-$NEOFORGE-universal.jar"
+out=$(mktemp -d .work/managed-XXXXXX)
+trap 'rm -r "$out"' EXIT
+"$JAVA_HOME/bin/javac" -proc:none --release 25 -cp "$cp" -d "$out" java/managed/*.java
+"$JAVA_HOME/bin/jar" --create --file "$out/adapter.jar" -C "$out" horizon -C java/managed META-INF
+mv "$out/adapter.jar" .work/horizon-managed.jar

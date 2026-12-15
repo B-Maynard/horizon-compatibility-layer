@@ -1,4 +1,27 @@
-# Horizon Java compatibility experiment
+# Horizon Java compatibility layer
+
+## Run FTB Evolution 2 multiplayer
+
+Horizon supervises the server. The compatibility layer connects Horizon to
+NeoForge, which runs the world and the unmodified **FTB Evolution 2 1.12.0**
+mods. Players use the normal modpack, with no Horizon installation.
+
+**New checkout?** Follow [one-time Linux setup](docs/managed-server.md#prepare-once)
+first. If `.work/evolution-server/server.toml` already exists, skip setup.
+From the repository root, with JDK 25 on your PATH or `JAVA_HOME` set:
+
+```sh
+scripts/evolution run
+```
+
+Wait for `[Horizon/INFO]: Done (NeoForge control ready)`, then enter
+`whitelist add YourMinecraftName` in the server console. Launch **FTB
+Evolution 2 1.12.0** and choose **Multiplayer → Direct Connection**.
+Use `127.0.0.1:25565` on the server machine. For other computers,
+[configure the LAN address](docs/managed-server.md#run-and-invite-players)
+before starting. Type `stop` in the console to save and shut down.
+
+## Experimental Rust simulation with JNI
 
 The unmodified **FTB Chunks, Teams and Library** JARs from FTB Evolution 2
 1.12.0 now enforce personal overworld claims in an isolated Horizon test.
@@ -10,7 +33,7 @@ Futura Matrix block on Horizon and saw the server remove and restore it.
 The [compatibility matrix](docs/ftb-evolution-2.md) distinguishes this profile
 from the smaller [OreGuard](tests/oreguard/OreGuard.java) event fixture.
 
-**The full pack is unsupported for gameplay.** In an isolated Horizon server,
+**The Rust simulation does not support full-pack gameplay.** In an isolated Horizon server,
 the embedded pack planned the spawn pyramid, and Horizon saved and reloaded
 21,793 custom blocks and 336 modded block entities. This test uses storage-only
 block declarations with placeholder geometry. The server also restored all

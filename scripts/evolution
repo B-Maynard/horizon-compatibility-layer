@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Install a fresh Evolution 2 server or pass a command to its Horizon supervisor."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from neo_profile import profile, ROOT
+
+WORK = ROOT / ".work"
+BIN = WORK / "engine-bin/horizon-server"
+NEO = WORK / profile("26.1.2")["NEO_DIR"]
+
+
+def install(game, resources):
+    if game.exists() or game.is_symlink():
+        sys.exit(f"Refusing to replace an existing server: {game}")
+    if not (resources / "horizon-resources.json").is_file() or not BIN.is_file():
+        sys.exit("Prepare and build Horizon first")
+    eula = WORK / "server/eula.txt"
+    if not eula.is_file():
+        sys.exit("Supply .work/server/eula.txt after reviewing the Minecraft EULA")
+    subprocess.run([ROOT / "scripts/build-managed"], check=True)
+    line = ""
+    with subprocess.Popen([ROOT / "scripts/stage-pack"], text=True, stdout=subprocess.PIPE) as stage:
+        for line in stage.stdout:
+            print(line, end="", flush=True)
+        if stage.wait():
+            sys.exit("Failed to stage the verified Evolution 2 release")
+    source = Path(line.strip())
+    if source.parent != WORK or not source.name.startswith("evolution-") or not (source / "mods").is_dir():
+        sys.exit("Unexpected staging directory")
+    shutil.copytree(NEO / "libraries", source / "libraries")
+    shutil.copyfile(eula, source / "eula.txt")
+    shutil.copyfile(WORK / "horizon-managed.jar", source / "mods/horizon-managed.jar")
+    shutil.copy(ROOT / "scripts/managed-engine", source / "managed-engine")
+    (source / "server.toml").write_text(f'''[server]
+motd = "FTB Evolution 2 • Horizon"
+bind = "127.0.0.1"
+port = 25565
+online_mode = true
+whitelist = true
+enforce_whitelist = true
+view_distance = 10
+simulation_distance = 10
+max_players = 20
+
+[world]
+difficulty = "normal"
+
+[properties]
+allow-flight = true
+enable-command-block = true
+max-tick-time = 180000
+sync-chunk-writes = false
+spawn-protection = 0
+
+[engine]
+path = "managed-engine"
+resources = {json.dumps(str(resources))}
+restart_on_crash = false
+
+[panel]
+bind = ""
+
+[discord]
+enabled = false
+
+[backups]
+every = "0"
+''')
+    game.parent.mkdir(parents=True, exist_ok=True)
+    source.rename(game)
+    print("Installed", game, "— review server.toml before running")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dir", type=Path, default=WORK / "evolution-server")
+    parser.add_argument("action", help="init, run, status, cmd, restart, stop or another horizon-server command")
+    parser.add_argument("args", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    game = args.dir.absolute()
+    os.umask(0o077)
+    if args.action in ("init", "start", "run"):
+        home = os.getenv("JAVA_HOME")
+        if not home and (java := shutil.which("java")):
+            home = Path(java).resolve().parents[1]
+        if not home or not (Path(home) / "bin/java").is_file():
+            sys.exit("Set JAVA_HOME to a JDK 25 installation")
+        os.environ["JAVA_HOME"] = str(Path(home).resolve())
+    if args.action == "init":
+        if args.args:
+            parser.error("init takes no extra arguments")
+        return install(game, WORK / "resources")
+    if not (game / "managed-engine").is_file():
+        sys.exit("Run scripts/evolution init first")
+    if args.action in ("start", "run"):
+        # Keep all supervisor state separate from a desktop launcher installation.
+        state = game / ".horizon"
+        os.environ.update(HORIZON_HOME=str(state / "home"), HORIZON_LAUNCHER_HOME=str(state / "launcher"),
+                          XDG_DATA_HOME=str(state / "data"), XDG_CONFIG_HOME=str(state / "config"),
+                          HORIZON_LAUNCHER_NO_SELF_UPDATE="1", HORIZON_NO_AUDIO="1")
+    os.execv(BIN, [BIN, "--dir", game, args.action, *args.args])
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Real Horizon supervisor, Evolution 2 server and client in a private network."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from smoke import work
+from mining import offline_id
+from world_compare import read_dat
+from client_fixture import item_observer
+from neo_profile import ROOT
+from pack_sandbox import sandbox, display, client_args
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--two-clients", action="store_true", help="keep Owner connected while Visitor joins (extra RAM)")
+options = parser.parse_args()
+run = Path(tempfile.mkdtemp(dir=work, prefix="multiplayer-"))
+print(run, flush=True)
+game = run / "server"
+subprocess.run([ROOT / "scripts/evolution", "--dir", game, "init"], check=True)
+config = game / "server.toml"
+config.write_text(config.read_text().replace(str(work / "resources"), "/resources")
+                  .replace("online_mode = true", "online_mode = false")
+                  .replace("whitelist = true", "whitelist = false")
+                  .replace("distance = 10", "distance = 3")
+                  .replace("[world]", '[world]\nseed = "420042"'))
+stage = subprocess.check_output([ROOT / "scripts/stage-pack", "--client"], text=True)
+client = run / "client"
+Path(stage.splitlines()[-1]).rename(client)
+item_observer(client)
+clients = {"Owner": client}
+if options.two_clients:
+    clients["Visitor"] = shutil.copytree(client, run / "visitor")
+launches = {}
+mounts = []
+for name, folder in clients.items():
+    mount = "/" + folder.name + "-game"
+    mounts.extend(["--bind", folder, mount])
+    launches[name] = [mount, client_args(folder, 3800, mount, name) +
+                      ["--quickPlayMultiplayer", "127.0.0.1:25565"]]
+(game / "clients.json").write_text(json.dumps(launches))
+command = sandbox(game) + display() + [
+    *mounts,
+    "--ro-bind", work / "engine-bin/horizon-server", "/horizon-server",
+    "--ro-bind", work / "resources", "/resources",
+    "--ro-bind", ROOT / "scripts/managed_probe.py", "/probe.py",
+    "--setenv", "HORIZON_PACK_LOOPBACK_TEST", "1",
+    "--setenv", "HORIZON_PACK_HEAP_MIB", "4608",
+    "--setenv", "HORIZON_TEST_MANAGED", "1",
+    "--setenv", "JAVA_TOOL_OPTIONS", "-XX:ActiveProcessorCount=3 -Duser.home=/tmp",
+    "python3", "-u", "/probe.py",
+]
+subprocess.run(command, check=True, timeout=4200)
+for name in clients:
+    data = read_dat(game / "world/players/data" / f"{offline_id(name)}.dat")
+    held = [stack for stack in data["Inventory"] if stack["Slot"] == data["SelectedItemSlot"]]
+    if len(held) != 1 or held[0]["id"] != "ftb:blaze_block" or held[0].get("count", 1) != 1:
+        raise RuntimeError(f"{name}: expected one saved blaze block after dropping one, got {held}")
+    print(name, "player drop persisted")

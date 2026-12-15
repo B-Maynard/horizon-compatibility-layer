@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[11,12)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="horizonmanaged"
+version="1.0.0"
+displayName="Horizon dedicated server adapter"

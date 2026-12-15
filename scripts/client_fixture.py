@@ -28,7 +28,7 @@ def item_observer(game):
                     "-C", classes, "test", "-C", source, "META-INF"], check=True)
 
 
-def client_command(game, heap, optimized=False):
+def client_command(game, heap, optimized=False, name="Owner"):
     (game / "options.txt").write_text(
         "version:4790\nlang:en_us\nrenderDistance:3\nsimulationDistance:5\nmaxFps:20\n"
         "mipmapLevels:0\nsoundCategory_master:0.0\nskipMultiplayerWarning:true\nonboardAccessibility:false\n")
@@ -41,8 +41,8 @@ def client_command(game, heap, optimized=False):
         jvm.append(f"-Dorg.lwjgl.openal.libname={local_audio}")
     args = [JAVA, f"-Xmx{heap}m", "-XX:TieredStopAtLevel=4" if optimized else "-XX:TieredStopAtLevel=1", "-XX:ActiveProcessorCount=2",
             f"-Duser.home={game}", *jvm, "-cp", (CLIENT / "cp").read_text(), neo["mainClass"],
-            *neo["arguments"]["game"], "--username", "Owner", "--version", version, "--gameDir", game,
-            "--assetsDir", CLIENT / "assets", "--assetIndex", "30", "--uuid", offline_id("Owner").hex,
+            *neo["arguments"]["game"], "--username", name, "--version", version, "--gameDir", game,
+            "--assetsDir", CLIENT / "assets", "--assetIndex", "30", "--uuid", offline_id(name).hex,
             "--accessToken", "0", "--versionType", "release", "--width", "860", "--height", "540",
             ]
     return args

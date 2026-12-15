@@ -2,6 +2,10 @@
 
 [FTB Evolution 2 version 1.12.0](https://feed-the-beast.com/modpacks/135-ftb-evolution-2/versions) is the working target, assuming "1.12" means this release. Check the installed profile before testing a real save. The [official release manifest](https://api.feed-the-beast.com/v1/modpacks/public/modpack/135/100663) pins Minecraft 26.1.2, NeoForge 26.1.2.130 and Java 25.0.2+10-LTS. The [target file](../targets/ftb-evolution-2.json) pins the three FTB test JARs by SHA-256. The tests used the local Temurin 25.0.5.1+2 JDK. The working 26.3 engine and 26.3 regression target remain pinned separately in versions.env.
 
+For a dedicated server with Horizon supervision and NeoForge simulation, use
+the [managed multiplayer profile](managed-server.md). The limitations below
+apply to the separate native simulation and JNI experiments.
+
 ## Reproduce the audit
 
 Use Python 3.11+, curl and JDK 25. The first command reads the release manifest. The second downloads around 716 MB into the ignored workspace cache on the first run. It verifies the SHA-256 of each candidate, parses metadata and reads Java class constant pools without loading mod code.

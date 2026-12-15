@@ -7,11 +7,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-/** Client-only test observer. No network registrations or changes to inventory. */
+/** Client-only probe. Only the managed multiplayer test requests a normal player drop. */
 @Mod("itemprobe")
 @EventBusSubscriber(modid = "itemprobe")
 public final class ItemProbe {
     private static String last, lastBlock;
+    private static int droppedAt = -1;
 
     @SubscribeEvent
     public static void observed(ClientTickEvent.Post event) {
@@ -24,7 +25,8 @@ public final class ItemProbe {
         }
         var player = game.player;
         if (player == null) return;
-        var pos = new net.minecraft.core.BlockPos(4, -60, 7);
+        boolean managed = "1".equals(System.getenv("HORIZON_TEST_MANAGED"));
+        var pos = managed ? new net.minecraft.core.BlockPos(0, 270, 47) : new net.minecraft.core.BlockPos(4, -60, 7);
         var state = player.level().getBlockState(pos);
         var valueAt = BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " java_state="
                 + net.minecraft.world.level.block.Block.getId(state);
@@ -40,5 +42,13 @@ public final class ItemProbe {
             System.out.println("[item-probe] " + value);
             last = value;
         }
+        if (!managed) return;
+        if (droppedAt < 0 && valueAt.startsWith("ftb:blaze_block ") && value.startsWith("ftb:blaze_block count=2 ")) {
+            if (!player.drop(false)) throw new IllegalStateException("Client refused the item drop");
+            droppedAt = player.tickCount;
+            System.out.println("[item-probe] managed block and inventory synced");
+        }
+        // A predicted change alone isn't evidence. The harness checks the saved player slot too.
+        if (droppedAt >= 0 && player.tickCount - droppedAt >= 10) game.stop();
     }
 }

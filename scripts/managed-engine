@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Translate the pinned Horizon dedicated launch contract to a NeoForge server."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import sys
+import tomllib
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--resources", required=True)
+parser.add_argument("--control-socket", type=Path, required=True)
+parser.add_argument("--dedicated", action="store_true", required=True)
+parser.add_argument("--nogui", action="store_true", required=True)
+args = parser.parse_args()
+
+if os.getenv("HORIZON_SUPERVISED") != "1" or args.control_socket.resolve() != Path(".horizon/engine.json").absolute():
+    sys.exit("Launch this engine with horizon-server run")
+config = tomllib.loads(Path("server.toml").read_text())
+server = config["server"]
+if config.get("proxy", {}).get("enabled") or server.get("accept_older_clients"):
+    sys.exit("Horizon proxy and older-client translation are not supported by NeoForge")
+if not server.get("online_mode", True) and not (
+        os.getenv("HORIZON_PACK_LOOPBACK_TEST") == "1" and server.get("bind") == "127.0.0.1"):
+    sys.exit("Online mode is required for Evolution 2 multiplayer")
+if not Path("mods/horizon-managed.jar").is_file():
+    sys.exit("Missing Horizon compatibility adapter")
+# Default Server Properties can otherwise replace even the bind address on first boot.
+shutil.copyfile("server.properties", "default-server.properties")
+args.control_socket.unlink(missing_ok=True)
+heap = int(os.environ.get("HORIZON_PACK_HEAP_MIB", "8192"))
+java = Path(os.environ["JAVA_HOME"]) / "bin/java"
+os.execv(java, [java, "-Dterminal.jline=false", f"-Xmx{heap}m",
+                "@libraries/net/neoforged/neoforge/26.1.2.130/unix_args.txt", "--nogui"])
