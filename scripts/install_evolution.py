@@ -1,6 +1,5 @@
 """Install a self-contained Horizon + NeoForge Evolution 2 server on Linux or Windows."""
 import argparse
-import hashlib
 import importlib.util
 import os
 from pathlib import Path
@@ -16,7 +15,7 @@ import zipfile
 from build_supervisor import EXE, WORK, build
 from managed_config import server_config, stage_server
 from neo_profile import ROOT, profile
-from pack_files import PACK
+from pack_files import PACK, verified
 
 PINS = profile("26.1.2")
 VERSION = PINS["NEOFORGE"]
@@ -27,26 +26,6 @@ JDK = {
     ("linux", "aarch64"): "c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984",
     ("windows", "x64"): "849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b",
 }
-
-
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def verified(url, checksum, path):
-    if path.is_file() and digest(path) == checksum:
-        return path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    print("Downloading", path.name, flush=True)
-    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
-        part = Path(tmp) / "download"
-        subprocess.run(["curl", "--proto", "=https", "-fL", "--retry", "3", "--max-time", "900",
-                        "-o", part, url], check=True)
-        if digest(part) != checksum:
-            raise SystemExit(f"SHA-256 mismatch for {path.name}")
-        part.replace(path)
-    return path
 
 
 def is_jdk(home):
@@ -163,8 +142,6 @@ def main():
         sys.exit("EULA acceptance required. Nothing installed.")
     if sys.version_info < (3, 12) and not hasattr(tarfile, "data_filter"):
         sys.exit("Install Python 3.12 or newer for safe JDK extraction.")
-    if not shutil.which("curl"):
-        sys.exit("Install curl before running setup.")
     os.umask(0o077)
     WORK.mkdir(exist_ok=True)
     home = None if args.private_java else installed_jdk()

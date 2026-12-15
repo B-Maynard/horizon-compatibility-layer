@@ -8,10 +8,11 @@ mods. Players use the normal modpack, with no Horizon installation.
 
 ### Automated setup (Linux and Windows)
 
-Start in a checkout of this repository. Install **Python 3.12+, Git, curl,
-Rust/Cargo 1.95+ and a native C/C++ build toolchain** first. See
-[platform prerequisites and setup](docs/managed-server.md#automated-install).
-No separate Minecraft 26.3 installation or system Java installation is needed.
+Extract the repository ZIP or open your checkout. Run the installer from
+the folder containing `install.bat` and `install.sh`, **not** from `scripts/`.
+You don't need to install Python, Git, Rust, Visual Studio, Java or
+Minecraft 26.3 first. The installer downloads private tools under `.work/`.
+See [supported platforms and setup](docs/managed-server.md#automated-install).
 
 | Action | Linux | Windows (PowerShell) |
 | --- | --- | --- |

@@ -25,21 +25,26 @@ Use a private, writable directory and a normal user account. Keep the server
 out of shared folders: its control credentials live under `.horizon/`.
 Use trusted files only. The real server runs outside the test sandbox.
 
-### Prerequisites
+### What you need
 
-* **Linux x86-64 or ARM64:** Python 3.12+ with venv, curl, Git, Rust/Cargo
-  1.95+ and a C/C++ build toolchain. On Debian/Ubuntu the non-Rust packages
-  include `python3`, `python3-venv`, `curl`, `git` and `build-essential`.
-* **Windows x64:** Python 3.12+ with the Python launcher or `python` on PATH,
-  Git, curl, Rust/Cargo 1.95+ (MSVC) and Visual Studio Build Tools with
-  **Desktop development with C++** and the Windows SDK. Use a short checkout
-  path such as `C:\Horizon` to avoid long file paths.
-* The [Rust installer](https://rustup.rs/) provides Cargo. Open a new
-  terminal after installing tools. Check `cargo --version`, `git --version`
-  and `python3 --version` (Windows: `py -3 --version`).
-* Allow time and disk space for the first build, downloads and the world.
-  Installation needs internet access. Missing Python `requests` is installed
-  in a private virtual environment under `.work/`, not system-wide.
+* **Windows x64:** Windows 10 (1803+) or 11 with the built-in Windows
+  PowerShell, `tar.exe` and `curl.exe`. Extract the project ZIP first, preferably
+  under a short path such as `C:\Horizon`. There is no dependency on
+  `python`, `py`, Visual Studio, Git or a system Rust installation.
+* **Linux x86-64 or ARM64:** a distribution with glibc 2.31+, a POSIX shell,
+  standard utilities (`tar`, `gzip`, `sha256sum`, coreutils) and `curl` or
+  `wget`. If the ZIP didn't preserve executable bits, run
+  `chmod +x install.sh start.sh`.
+* Use an internet connection and allow several GB of temporary disk space
+  for downloads and compilation. The first build can take several minutes.
+
+The launchers fetch a checksum-verified private Python on Windows and when
+needed on Linux. Windows uses a private GNU Rust toolchain and WinLibs GCC.
+Linux can reuse Rust/Cargo 1.95+ and native build tools; otherwise setup
+fetches Rust and/or Zig. The installer verifies the pinned Horizon source
+archive and applies the bridge patch without Git. It keeps bootstrap tools
+and build caches under `.work/` and doesn't modify your system PATH.
+The installed server does not need the build tools to start.
 
 ### Install once
 
@@ -54,6 +59,12 @@ From the repository root run **one** of the following:
 # Windows PowerShell
 .\install.bat
 ```
+
+For example, to use a private Java runtime even on a PC with Java installed,
+run `.\install.bat --private-java` in PowerShell. If an earlier version
+stopped with “python is not recognized”, update the **whole checkout**
+(including `scripts/`) and run that command again. Don't delete an existing
+server folder. Use `--dir` to install another copy.
 
 Review the [Minecraft EULA](https://www.minecraft.net/en-us/eula) and type
 `yes` only if you agree. For noninteractive installation, supply
@@ -126,11 +137,16 @@ selected system JDK installed or update that setting if you move it.
 
 ### Installer test coverage
 
-On Linux x86-64 both system JDK detection and a private Temurin download
-were tested. The private installation started with an invalid `JAVA_HOME`,
+On Linux x86-64, the installer built Horizon and installed the pack with
+no Python, Git, Java, Rust or C compiler on `PATH`. This run reused cached
+pack and NeoForge files. System JDK detection and a private Temurin download
+were also tested. The private installation started with an invalid `JAVA_HOME`,
 loaded the server pack with online mode and the whitelist enabled, answered
-`list`, saved the world and stopped. Windows archive handling has a fixture
-test; the Windows build and launch still need a native end-to-end run.
+`list`, saved the world and stopped.
+
+The Windows Python and compiler downloads were verified, and the Windows
+supervisor was cross-compiled on Linux. The batch installer and server launch
+still need an end-to-end test on Windows.
 
 ## Legacy Linux developer setup
 

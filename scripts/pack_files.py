@@ -2,7 +2,9 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = json.loads((ROOT / "targets/ftb-evolution-2.json").read_text())
@@ -10,8 +12,36 @@ WORK = ROOT / ".work" / "ftb" / str(PACK["version_id"])
 BASE = "https://api.feed-the-beast.com/v1/modpacks/public/modpack"
 
 
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verified(url, checksum, path):
+    if path.is_file() and digest(path) == checksum:
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    print("Downloading", path.name, flush=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        part = Path(tmp) / "download"
+        subprocess.run(fetch_command(url, 900, part), check=True)
+        if digest(part) != checksum:
+            raise SystemExit(f"SHA-256 mismatch for {path.name}")
+        part.replace(path)
+    return path
+
+
+def fetch_command(url, timeout, output=None):
+    if shutil.which("curl"):
+        return ["curl", "--proto", "=https", "-fsSL", "--retry", "3", "--max-time", str(timeout),
+                "-o", output or "-", url]
+    if shutil.which("wget"):
+        return ["wget", "--https-only", "-q", "-T", str(timeout), "-t", "3", "-O", output or "-", url]
+    raise SystemExit("Need curl or wget for HTTPS downloads.")
+
+
 def download(url):
-    return subprocess.run(["curl", "--proto", "=https", "-fsSL", "--max-time", "90", url],
+    return subprocess.run(fetch_command(url, 90),
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True).stdout
 
 

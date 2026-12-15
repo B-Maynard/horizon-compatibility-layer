@@ -1,4 +1,6 @@
 import hashlib
+import shutil
+import tarfile
 from pathlib import Path
 import subprocess
 import sys
@@ -11,6 +13,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
     import install_evolution as installer
+    import portable_tools
 
 
 class InstallerTests(unittest.TestCase):
@@ -37,6 +40,42 @@ class InstallerTests(unittest.TestCase):
         result = self.invoke()
         self.assertIn("Refusing to replace", result.stderr)
         self.assertEqual((world / "level.dat").read_bytes(), b"save")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux shell launcher")
+    def test_launcher_rejects_bad_bootstrap_before_extraction(self):
+        # Restrict PATH to OS utilities. There is no Python, git, cc or cargo.
+        tools = self.folder / "bin"
+        tools.mkdir()
+        for name in ("dirname", "uname", "mkdir", "mktemp", "sha256sum", "rm"):
+            (tools / name).symlink_to(shutil.which(name))
+        curl = tools / "curl"
+        curl.write_text('#!/bin/sh\nfor arg do file=$arg; done\necho damaged > "$file"\n')
+        curl.chmod(0o700)
+        launcher = self.folder / "install.sh"
+        shutil.copy(ROOT / "install.sh", launcher)
+        result = subprocess.run([launcher, "--private-java"], env={"HOME": str(self.folder), "PATH": str(tools)},
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("python.tgz: FAILED", result.stdout)
+        self.assertEqual(list((self.folder / ".work").iterdir()), [])
+
+    def test_private_rust_combines_windows_components_in_one_sysroot(self):
+        triple = "x86_64-pc-windows-gnu"
+        archives = {}
+        files = {"rustc": "bin/rustc.exe", "cargo": "bin/cargo.exe",
+                 "rust-std": "lib/rustlib/test/libstd.rlib", "rust-mingw": "lib/rustlib/test/ld.exe"}
+        for package, example in files.items():
+            name = f"{package}-{portable_tools.RUST}-{triple}"
+            folder = f"{package}-{triple}" if package == "rust-std" else package
+            archive = self.folder / (name + ".tar.xz")
+            with tarfile.open(archive, "w:xz") as tar:
+                tar.addfile(tarfile.TarInfo(f"{name}/{folder}/{example}"))
+            archives[archive.name] = archive
+        with patch.object(portable_tools, "TOOLS", self.folder), patch.object(
+                portable_tools, "verified", side_effect=lambda url, sha, path: archives[path.name]):
+            binary_dir = portable_tools.private_rust(triple)
+        for example in files.values():
+            self.assertTrue((binary_dir.parent / example).is_file(), example)
 
     def test_requires_full_matching_jdk(self):
         for tool in ("java", "javac"):
