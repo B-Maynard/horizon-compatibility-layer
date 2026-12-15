@@ -6,6 +6,12 @@ Horizon supervises the server. The compatibility layer connects Horizon to
 NeoForge, which runs the world and the unmodified **FTB Evolution 2 1.12.0**
 mods. Players use the normal modpack, with no Horizon installation.
 
+**Performance:** NeoForge owns the world and tick loop. The supervisor
+alone does not speed up exploration. An [optional terrain experiment](docs/native-terrain.md)
+combines Rust density kernels, Java-side work reuse and an opt-in generation
+pipeline. It is off by default. Use a disposable test world to compare the
+full pack before considering it for multiplayer.
+
 ### Automated setup (Linux and Windows)
 
 Extract the repository ZIP or open your checkout. Run the installer from

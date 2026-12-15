@@ -13,6 +13,7 @@ import tempfile
 import zipfile
 
 from build_supervisor import EXE, WORK, build
+from build_terrain import install_terrain
 from managed_config import server_config, stage_server
 from neo_profile import ROOT, profile
 from pack_files import PACK, verified
@@ -85,7 +86,7 @@ def private_jdk(game):
     return runtime
 
 
-def install_loader(game, home):
+def install_loader(game, home, native_terrain=False):
     neo = WORK / PINS["NEO_DIR"]
     url = f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{VERSION}/neoforge-{VERSION}-installer.jar"
     installer = verified(url, PINS["NEOFORGE_INSTALLER_SHA256"], neo / "installer.jar")
@@ -109,6 +110,8 @@ def install_loader(game, home):
                         "-cp", cp, "-d", out, source / "HorizonManaged.java"], cwd=game, check=True)
         subprocess.run([home / "bin" / ("jar" + EXE), "--create", "--file", game / "mods/horizon-managed.jar",
                         "-C", out, "horizon", "-C", source, "META-INF"], cwd=game, check=True)
+    if native_terrain:
+        install_terrain(game, home, cp)
 
 
 def staging_python():
@@ -128,6 +131,8 @@ def main():
     parser.add_argument("--private-java", action="store_true", help="install a local JDK even if JDK 25 is available")
     parser.add_argument("--eula-file", type=Path, help="existing accepted eula.txt")
     parser.add_argument("--accept-eula", action="store_true", help="I agree to https://www.minecraft.net/en-us/eula")
+    parser.add_argument("--native-terrain", action="store_true",
+                        help="include experimental terrain library; opt in at runtime with HORIZON_TERRAIN")
     args = parser.parse_args()
     destination = args.dir.absolute()
     if destination.exists() or destination.is_symlink():
@@ -156,7 +161,7 @@ def main():
         if home == game / "runtime":
             java = java.relative_to(game)
         print(f"Using Java {JAVA}: {destination / java}", flush=True)
-        install_loader(game, home)
+        install_loader(game, home, args.native_terrain)
         (game / ".gitignore").write_text("*\n", encoding="ascii")
         (game / "server.toml").write_text(server_config(java.as_posix()), encoding="utf-8")
         (game / "eula.txt").write_text("eula=true\n", encoding="ascii")

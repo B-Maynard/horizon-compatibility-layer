@@ -1,0 +1,15 @@
+[package]
+name = "horizon-terrain"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+horizon-simd = { path = "../.work/upstream/crates/horizon-simd" }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"

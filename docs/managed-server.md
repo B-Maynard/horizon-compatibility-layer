@@ -148,6 +148,59 @@ The Windows Python and compiler downloads were verified, and the Windows
 supervisor was cross-compiled on Linux. The batch installer and server launch
 still need an end-to-end test on Windows.
 
+## Fresh terrain performance
+
+In the full-pack profile the Rust supervisor starts Java and handles server
+management. It is not on the path from requesting a chunk to generating its
+terrain. Switching supervisor build modes won't move that work to Rust.
+For faster exploration, see [experimental native terrain](native-terrain.md).
+Use a fresh `--native-terrain` install and verify first. The full experimental
+profile uses **both** `HORIZON_TERRAIN=on` and
+`HORIZON_TERRAIN_PIPELINE=on`; the standard install enables neither.
+The [benchmark](native-terrain.md#reproducing-the-checks) has a 3×
+throughput gate and checks the generated saves.
+
+If exploration outpaces generation, try changing the existing `view_distance`
+in `[server]` in `Evolution2/server.toml` from 10 to 8 and restart. This
+requests less terrain around each player at the cost of a shorter view. It
+does **not** make each chunk generate faster. Generating chunks ahead of
+time also won't improve generation speed beyond the prepared area.
+
+### Fresh terrain baseline (Evolution 2 1.12.0)
+
+On a disposable Linux x86-64 server, the bundled Chunky mod requested a
+square of 289 overworld chunks in **30.1 seconds** (9.6 requested chunks/s
+including initial latency). This was a single cold run with no players,
+Temurin 25, a 6144 MiB heap, six processors visible to Java, and view and
+simulation distances of 10. The generator can also work on neighboring
+chunks outside the requested area. This is a profiling workload, not a
+player latency measurement or a comparison against stock NeoForge.
+
+For the same workload use a new test world, `seed = "420042"` in `[world]`
+and `pause-when-empty-seconds = -1` in `[properties]`. After startup, enter
+these commands in the server console:
+
+```text
+chunky world minecraft:overworld
+chunky center 10000 10000
+chunky shape square
+chunky radius 128
+chunky start
+```
+
+Time from Chunky's task-start to task-finished log messages. Use a fresh
+world for each run; reusing generated chunks tests a different workload.
+
+In a Java Flight Recorder recording with the `profile` settings, 2,713 of
+5,452 worker-thread execution samples in that interval included
+`NoiseBasedChunkGenerator.doFill` (terrain density and block filling).
+872 included `ChunkStatusTasks.generateFeatures`. These are sampled stacks,
+not shares of elapsed time. A native optimization should first compare
+same-seed terrain, biomes and structures against NeoForge, then measure
+both generation throughput and time to deliver fresh chunks to a moving
+player. The experimental 26.3 generator is not a drop-in replacement for
+this modded 26.1.2 world.
+
 ## Legacy Linux developer setup
 
 Use a dedicated, unprivileged account, JDK 25, Python 3.11+ with `requests`,

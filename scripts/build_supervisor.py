@@ -19,12 +19,16 @@ REV = profile("26.1.2")["HORIZON_REV"]
 PATCH = ROOT / "patches/managed-server.patch"
 
 
+def source_archive():
+    return verified(f"https://codeload.github.com/horizon-rust/horizon/tar.gz/{REV}",
+                    "eee7c015a8e02148291e5e774caf887fcf200faf9301aa2ccf146ae095b7d0f7",
+                    CACHE / f"horizon-{REV}.tar.gz")
+
+
 def source_tree(tmp):
     # GitHub's archive includes a documentation symlink. Windows users should
     # not need developer mode or administrator rights to extract the sources.
-    archive = verified(f"https://codeload.github.com/horizon-rust/horizon/tar.gz/{REV}",
-                       "eee7c015a8e02148291e5e774caf887fcf200faf9301aa2ccf146ae095b7d0f7",
-                       CACHE / f"horizon-{REV}.tar.gz")
+    archive = source_archive()
     with tarfile.open(archive) as tar:
         tar.extractall(tmp, members=(m for m in tar if not m.issym()), filter="data")
     source = Path(tmp) / f"horizon-{REV}"

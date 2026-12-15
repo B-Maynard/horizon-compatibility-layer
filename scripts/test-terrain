@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Linux: verify the built 26.1.2 terrain add-on and optionally benchmark disposable worlds."""
+import argparse
+import datetime
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from neo_profile import ROOT, profile
+
+WORK = ROOT / ".work"
+MOD = "mods/horizon-terrain.jar"
+
+
+def parity(template, jdk):
+    version = profile("26.1.2")["NEOFORGE"]
+    libs = "libraries/net/neoforged"
+    neo = f"{libs}/neoforge/{version}"
+    args = (template / neo / "unix_args.txt").read_text().splitlines()
+    cp = os.pathsep.join([MOD, args[args.index("-classpath") + 1],
+                          f"{libs}/minecraft-server-patched/{version}/minecraft-server-patched-{version}.jar",
+                          f"{neo}/neoforge-{version}-universal.jar"])
+    with tempfile.TemporaryDirectory(dir=WORK) as tmp:
+        subprocess.run([jdk / "bin/javac", "-proc:none", "-cp", cp, "-d", tmp,
+                        ROOT / "tests/terrain/TerrainParity.java"], cwd=template, check=True)
+        classes = os.pathsep.join([tmp, *(str(template / path) for path in cp.split(os.pathsep))])
+        command = [jdk / "bin/java", "--enable-native-access=ALL-UNNAMED", "-cp", classes,
+                   "horizon.terrain.TerrainParity"]
+        for isa in ("scalar", "auto"):
+            subprocess.run(command, cwd=template, check=True,
+                           env=dict(os.environ, HORIZON_TERRAIN="verify", HORIZON_SIMD=isa))
+        subprocess.run([*command, "plans"], cwd=template, check=True,
+                       env=dict(os.environ, HORIZON_TERRAIN="on"))
+        # No opt-in, and explicit opt-in but a missing local library.
+        for cwd, mode in ((template, "off"), (tmp, "on")):
+            subprocess.run([*command, "disabled"], cwd=cwd, check=True, env=dict(os.environ, HORIZON_TERRAIN=mode))
+
+
+def elapsed(game):
+    log = (game / "logs/latest.log").read_text(encoding="utf-8", errors="replace")
+    def timestamp(message):
+        matches = re.findall(r"^\[\S+ (\d\d:\d\d:\d\d\.\d+)\].*\[Chunky\] " + message, log, re.M)
+        stamp, = matches
+        return datetime.datetime.strptime(stamp, "%H:%M:%S.%f")
+    seconds = (timestamp("Task finished .*Processed: 289 chunks") - timestamp("Task started ")).total_seconds()
+    return seconds % 86400
+
+
+def run(template, run_dir, mode):
+    from pack_sandbox import sandbox
+    from smoke import Server
+    from managed_config import server_config
+    game = run_dir / mode
+    game.mkdir()
+    for name in ("mods", "config", "configureddefaults", "datapacks", "kubejs"):
+        shutil.copytree(template / name, game / name)
+    for name in ("horizon-server", "start.sh", "eula.txt"):
+        shutil.copy(template / name, game)
+    if mode == "off":
+        (game / MOD).unlink()
+    else:
+        shutil.copy(template / "libhorizon_terrain.so", game)
+    (game / "libraries").mkdir()
+    config = server_config("/jdk/bin/java").replace("[world]", '[world]\nseed = "420042"')
+    (game / "server.toml").write_text(config.replace("[properties]", "[properties]\npause-when-empty-seconds = -1"))
+    command = sandbox(game) + [
+        "--setenv", "HORIZON_TERRAIN", mode, "--setenv", "HORIZON_PACK_HEAP_MIB", "6144",
+        "--setenv", "HORIZON_TERRAIN_PIPELINE", os.getenv("HORIZON_TERRAIN_PIPELINE", "off"),
+        "--setenv", "JAVA_TOOL_OPTIONS", "-XX:ActiveProcessorCount=6 -Duser.home=/tmp "
+        "-XX:StartFlightRecording=settings=profile,filename=/game/chunks.jfr,dumponexit=true", "./start.sh"]
+    server = Server(command, game, mode)
+    try:
+        server.wait_for("NeoForge control ready", timeout=900)
+        for setting in ("world minecraft:overworld", "center 10000 10000", "shape square", "radius 128", "start"):
+            server.console("chunky " + setting)
+        server.wait_for("Task started in minecraft:overworld", timeout=120)
+        server.wait_for("Task finished for minecraft:overworld", timeout=480)
+        server.console("save-all flush")
+        server.wait_for("Saved the game", timeout=180)
+    finally:
+        server.stop(timeout=180)
+    if server.process.returncode != 0:
+        raise RuntimeError(f"{mode}: server exited {server.process.returncode}")
+    if mode != "off":
+        counters = re.search(r"\[Horizon terrain\] checked=([1-9]\d*) accelerated=(\d+) enabled=true",
+                             "\n".join(server.lines))
+        if not counters or (int(counters[2]) > 0) != (mode == "on"):
+            raise RuntimeError(f"{mode}: no successful terrain report; see {server.log_path}")
+        report = next(line for line in server.lines if counters[0] in line)
+        print(report)
+        for metric in ("columnPlans", "templateExclusions", "approxNoiseHits", "surfaceHits",
+                       "interpolationChecks", "tailCells", "dispatched"):
+            expected = metric != "dispatched" or (mode == "on" and os.getenv("HORIZON_TERRAIN_PIPELINE") == "on")
+            match = re.search(rf"\b{metric}=(\d+)", report)
+            if not match or (int(match[1]) > 0) != expected:
+                raise RuntimeError(f"{mode}: unexpected {metric} count; see {server.log_path}")
+    seconds = elapsed(game)
+    if seconds <= 0:
+        raise RuntimeError(f"{mode}: invalid elapsed time")
+    print(f"{mode}: {seconds:.3f} s, {289 / seconds:.2f} requested chunks/s", flush=True)
+    return seconds
+
+
+def check_requested(world):
+    # world_compare.py only compares shared positions. Require every requested
+    # chunk independently, so missing chunks cannot inflate the speedup.
+    sys.path.insert(0, str(WORK / "upstream/tools"))
+    try:
+        tools = runpy.run_path(str(WORK / "upstream/tools/world_compare.py"))
+    finally:
+        sys.path.pop(0)
+    chunks = tools["read_chunks"](tools["region_folder"](world, "overworld"))
+    requested = range((10000 - 128) // 16, (10000 + 128) // 16 + 1)
+    missing = [(x, z) for x in requested for z in requested
+               if chunks.get((x, z), {}).get("Status") != "minecraft:full"]
+    if missing:
+        raise RuntimeError(f"{world}: {len(missing)} requested chunks not full: {missing[:4]}")
+    print(f"{world}: 289 requested chunks saved as full", flush=True)
+    # This benchmark's pack places a large template at spawn. Verify the
+    # positions and types of block entities across its chunk boundaries too.
+    return {(b["x"], b["y"], b["z"], b["id"])
+            for chunk in chunks.values() for b in chunk.get("block_entities", ())
+            if -62 <= b["x"] <= 73 and 220 <= b["y"] <= 319 and -65 <= b["z"] <= 70}
+
+
+def check_worlds(folder, modes):
+    entities = {mode: check_requested(folder / mode / "world") for mode in modes}
+    if not entities["off"] or any(items != entities["off"] for items in entities.values()):
+        raise RuntimeError("Missing or differing spawn pyramid block entities")
+    print(f"Spawn pyramid: {len(entities['off'])} matching block entity types and positions", flush=True)
+
+
+def check_speedup(timings, minimum):
+    ratio = timings["off"] / timings["on"]
+    print(f"Requested throughput vs unmodified managed server: {ratio:.3f}x")
+    if minimum is not None and ratio < minimum:
+        raise SystemExit(f"Below {minimum:g}x target ({timings['off'] / minimum:.3f} s)")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("template", type=Path, help="fresh --native-terrain --private-java installation")
+    parser.add_argument("--worlds", action="store_true", help="also run stock, verification and acceleration")
+    parser.add_argument("--min-speedup", type=float,
+                        help="fail if the saved-world checks pass but on/off throughput is below this ratio")
+    args = parser.parse_args()
+    if args.min_speedup is not None and (not args.worlds or not args.min_speedup > 0):
+        parser.error("--min-speedup requires --worlds and a positive ratio")
+    template = args.template.resolve()
+    if (template / "world").exists() or not (template / MOD).is_file():
+        parser.error("Use a new, never-started test installation with --native-terrain")
+    jdk = template / "runtime"
+    parity(template, jdk)
+    if args.worlds:
+        os.environ["JAVA_HOME"] = str(jdk)
+        folder = Path(tempfile.mkdtemp(dir=WORK, prefix="terrain-"))
+        print(folder, flush=True)
+        timings = {mode: run(template, folder, mode) for mode in ("verify", "on", "off")}
+        check_worlds(folder, timings)
+        subprocess.run([sys.executable, WORK / "upstream/tools/world_compare.py",
+                        folder / "off/world", folder / "on/world", "--noise", folder / "verify/world"], check=True)
+        check_speedup(timings, args.min_speedup)
+
+
+if __name__ == "__main__":
+    main()

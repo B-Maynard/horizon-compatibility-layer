@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[11,12)"
+license="All Rights Reserved"
+[[mods]]
+modId="horizonterrain"
+version="0.1.0"
+displayName="Horizon Terrain"
+
+[[mixins]]
+config="horizonterrain.mixins.json"
+
+[[dependencies.horizonterrain]]
+modId="minecraft"
+type="required"
+versionRange="[26.1.2]"
+side="SERVER"
