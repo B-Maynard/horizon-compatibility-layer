@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[11,12)"
+license="All Rights Reserved"
+[[mods]]
+modId="horizoncompatprobe"
+version="0.1.0"
+displayName="Disposable compatibility probe"

@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""Linux, private network: stock Evolution 2 -> Horizon fast -> stock save compatibility."""
+import argparse
+from collections import Counter
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+import uuid
+
+from compat_report import (MOBS, bumblezone_trace, check_light_replay, check_log, compare, feature_calls,
+                           log_errors, placement_trace)
+from managed_config import server_config, stage_server
+from neo_profile import ROOT, profile
+from pack_sandbox import mod_hashes, sandbox
+from smoke import Server, work
+from world_compare import biomes, blocks, read_chunks, read_dat, structure_starts
+
+MOD = "mods/horizon-compat-probe.jar"
+NEO = profile("26.1.2")["NEOFORGE"]
+
+
+def compile_probe(template, jar, *, trace=False):
+    source = ROOT / "tests/compat"
+    java = template / "runtime/bin"
+    cp = runpy.run_path(str(ROOT / "scripts/test-terrain"))["classpath"](template)
+    for prefix in ("appliedenergistics2", "refinedstorage-neoforge", "pipez"):
+        cp += os.pathsep + str(next(jar.parent.glob(prefix + "-*.jar")))
+    sources = [source / "Compat.java", source / "Automation.java"]
+    with tempfile.TemporaryDirectory(dir=work) as out:
+        meta = Path(out) / "META-INF"
+        shutil.copytree(source / "META-INF", meta)
+        if trace:
+            sources.extend(sorted((source / "trace").glob("*.java")))
+            shutil.copy(source / "trace/trace.mixins.json", out)
+            with (meta / "neoforge.mods.toml").open("a") as config:
+                config.write('\n[[mixins]]\nconfig="trace.mixins.json"\n')
+        subprocess.run([java / "javac", "-proc:none", "--release", "25", "-cp", cp, "-d", out,
+                        *sources], cwd=template, check=True)
+        subprocess.run([java / "jar", "cf", jar, "-C", out, "."], check=True)
+
+
+def check_network_save(game, chunks, snapshots):
+    """Check what was flushed, including after the last boot when there is no further reload."""
+    blocks = {(b["x"], b["z"]): b for x in (32, 33)
+              for b in chunks[(x, 32)]["block_entities"] if b["y"] == 280}
+    cycle = {"stock": 1, "control": 2, "fast": 2, "return": 3}[game.name]
+    cell = blocks[515, 514]["inv"]["item0"]["components"]["ae2:storage_cell_inv"]
+    if len(cell) != 1 or cell[0]["id"] != "minecraft:iron_block" or cell[0]["#"] != cycle:
+        raise RuntimeError(f"{game.name}: unexpected ME cell contents: {cell}")
+    overworld = game / "world/dimensions/minecraft/overworld"
+    # Refined Storage persists its contents separately from the block.
+    sid = str(uuid.UUID(bytes=b"".join(n.to_bytes(4, "big", signed=True) for n in blocks[516, 519]["sid"])))
+    resources = read_dat(overworld / "data/refinedstorage/storages.dat")["data"][sid]["resources"]
+    if (sid != snapshots.setdefault("storage_id", sid) or len(resources) != 1
+            or resources[0]["resource"]["item"] != "oritech:coal_dust" or resources[0]["amount"] != 16 * cycle):
+        raise RuntimeError(f"{game.name}: unexpected RS storage ID or contents: {sid} {resources}")
+    drawer = blocks[529, 515]["TitaniumData"]["handler"]["BigItems"]["0"]
+    tank = blocks[529, 519]["Fluid"]["Contents"][0]["Stack"]
+    energy = blocks[529, 523]["energy_stored_main_energy"]
+    if drawer["Amount"] != 13 * cycle or drawer["Stack"]["id"] != "ae2:logic_processor":
+        raise RuntimeError(f"{game.name}: saved drawer contents changed")
+    if tank["amount"] != 1000 * cycle or tank["id"] != "minecraft:water":
+        raise RuntimeError(f"{game.name}: saved fluid contents changed")
+    # The number of ticks before shutdown depends on how quickly the 17
+    # dimension tickets finish. Compare produced FE plus remaining fuel,
+    # rather than assuming a fixed split. One coal supplies 48k on this tier.
+    generator = blocks[526, 523]
+    coal = sum(stack.get("count", 1) for stack in generator["stacks"] if stack.get("id") == "minecraft:coal")
+    balance = energy + generator["energy_stored_main_energy"] + generator.get("carbon_ticks", 0) + 48000 * coal
+    if balance != 48000 * cycle:
+        raise RuntimeError(f"{game.name}: Powah energy plus fuel: {balance} expected {48000 * cycle}")
+    # Both branches start from the same initial charge, not from each other.
+    previous = {"control": "stock", "fast": "stock", "return": "fast"}
+    if energy <= (0 if game.name == "stock" else snapshots[previous[game.name]]):
+        raise RuntimeError(f"{game.name}: no increase in saved Powah energy")
+    snapshots[game.name] = energy
+    region = overworld / "entities"
+    mobs = read_chunks(region)[32, 32]["Entities"]
+    identities = {m["id"]: m["UUID"] for m in mobs if m["id"] in MOBS and m.get("NoAI")
+                  and m.get("PersistenceRequired") and m.get("CustomName") == m["id"]}
+    if identities.keys() != MOBS or snapshots.setdefault("mobs", identities) != identities:
+        raise RuntimeError(f"{game.name}: saved mob identity changed")
+    print(game.name, "saved iron blocks, dust, processors, water, FE, mobs:", cell[0]["#"],
+          resources[0]["amount"], drawer["Amount"], tank["amount"], energy, len(identities), flush=True)
+
+
+def check_save(game, snapshots):
+    """Check the stopped on-disk worlds independently of the live ticket probe."""
+    report = json.loads((game / "compat.json").read_text())
+    fresh = {}
+    positions = [(41, 41)] if game.name == "stock" else [(41, 41), (71, 41)]
+    for dimension in report["dimensions"]:
+        namespace, name = dimension.split(":")
+        chunks = read_chunks(game / "world/dimensions" / namespace / name / "region")
+        if dimension == "minecraft:overworld":
+            check_network_save(game, chunks, snapshots)
+        for pos in positions:
+            chunk = chunks.get(pos, {})
+            if chunk.get("Status") != "minecraft:full":
+                raise RuntimeError(f"{game.name}: missing full chunk {dimension} {pos}")
+            # Compare IDs only for already-generated chunks. The second
+            # location is generated independently on the two branches.
+            ids = blocks(chunk)
+            if not ids:
+                raise RuntimeError(f"{game.name}: missing block IDs in {dimension} {pos}")
+            if pos == (71, 41):
+                fresh[dimension] = ids
+            if pos == (41, 41) or game.name in ("fast", "return"):
+                if snapshots.setdefault(("blocks", dimension, pos), ids) != ids:
+                    raise RuntimeError(f"{game.name}: saved block IDs changed in {dimension} {pos}")
+            snapshot = (biomes(chunk), structure_starts(chunk))
+            if not snapshot[0] or snapshots.setdefault((dimension, pos), snapshot) != snapshot:
+                raise RuntimeError(f"{game.name}: missing or changed biomes/structure starts {dimension} {pos}")
+    print(game.name, "checked saved chunks:", len(positions) * len(report["dimensions"]), flush=True)
+    return fresh
+
+
+def block_comparison(reference, other):
+    """Block IDs, not properties. Include absent sections as air."""
+    changes = Counter()
+    count = 0
+    air = ["minecraft:air"] * 4096
+    for y in reference.keys() | other.keys():
+        a, b = reference.get(y, air), other.get(y, air)
+        count += len(a)
+        changes.update((x, z) for x, z in zip(a, b, strict=True) if x != z)
+    return {"positions": count, "different": changes.total(), "examples": changes.most_common(3)}
+
+
+def compare_generation(folder, repeat, variants=None):
+    """Measure fresh generation against both another stock boot and Horizon."""
+    samples = {}
+    phases = {"control": folder / "control", "fast": folder / "fast", "repeat": repeat}
+    for key, path in (variants or {}).items():
+        phases[key] = path
+    report = json.loads((folder / "control/compat.json").read_text())
+    rerun = json.loads((repeat / "compat.json").read_text())
+    if rerun != report or report.get("errors"):
+        raise RuntimeError("Repeated stock probe did not match the first stock control")
+    for dim in report["dimensions"]:
+        chunks = {}
+        for key, game in phases.items():
+            region = game / "world/dimensions" / dim.replace(":", "/") / "region"
+            chunks[key] = read_chunks(region)[71, 41]
+        control = chunks["control"]
+        reference = blocks(control)
+        samples[dim] = {}
+        for key, sample in chunks.items():
+            if key == "control":
+                continue
+            if (sample["Status"] != "minecraft:full" or biomes(sample) != biomes(control)
+                    or structure_starts(sample) != structure_starts(control)):
+                raise RuntimeError(f"{key}: changed status, biomes or structure starts in {dim}")
+            samples[dim][key] = block_comparison(reference, blocks(sample))
+    (folder / "generation.json").write_text(json.dumps(samples, indent=2) + "\n")
+    for key in phases:
+        if key == "control":
+            continue
+        changed = sum(row[key]["different"] for row in samples.values())
+        total = sum(row[key]["positions"] for row in samples.values())
+        print(f"Fresh block IDs: control vs {key}: {changed}/{total} differ (diagnostic only)")
+
+
+def launch(folder, template, phase, previous, *, pipeline=None, order=None, first_biome=None):
+    game = folder / phase
+    shutil.copytree(folder / "pack", game)
+    if previous:
+        shutil.copytree(previous / "world", game / "world")
+    if order is not None:
+        (game / "replay.txt").write_text("".join(" ".join([dim, *row["order"]]) + "\n"
+                                                for dim, row in order.items()))
+    (game / "libraries").mkdir()
+    shutil.copyfile(template / "eula.txt", game / "eula.txt")
+    command = sandbox(game) + ["--setenv", "HORIZON_COMPAT_PASS", phase,
+                               "--setenv", "JAVA_TOOL_OPTIONS", "-XX:ActiveProcessorCount=6 -Duser.home=/tmp"]
+    if first_biome:
+        command += ["--setenv", "HORIZON_TEST_BIOME", first_biome]
+    if phase == "fast":
+        for name in ("horizon-server", "start.sh", "start-fast.sh", "mods/horizon-managed.jar",
+                     "mods/horizon-terrain.jar", "libhorizon_terrain.so"):
+            shutil.copy(template / name, game / name)
+        config = server_config("/jdk/bin/java").replace("[world]", '[world]\nseed = "420042"')
+        (game / "server.toml").write_text(config.replace("[properties]", "[properties]\npause-when-empty-seconds = -1"))
+        command += ["--setenv", "HORIZON_PACK_HEAP_MIB", "6144"]
+        if pipeline is None:
+            command += ["./start-fast.sh"]
+        else:
+            # start-fast overrides the experiment flags. Match its JVM and
+            # native settings, changing only which scheduling lanes are used.
+            command += ["--setenv", "HORIZON_TERRAIN", "on", "--setenv", "HORIZON_TERRAIN_JVM", "on",
+                        "--setenv", "HORIZON_TERRAIN_PIPELINE", "on" if pipeline else "off",
+                        "--setenv", "HORIZON_TERRAIN_PARALLEL", "off", "./start.sh"]
+    else:
+        settings = (game / "default-server.properties").read_text()
+        settings += "\nlevel-seed=420042\nserver-ip=127.0.0.1\nwhite-list=true\npause-when-empty-seconds=-1\n"
+        for name in ("server.properties", "default-server.properties"):
+            (game / name).write_text(settings)
+        command += ["/jdk/bin/java", "-Xmx6144m", "-Dterminal.jline=false",
+                    f"@libraries/net/neoforged/neoforge/{NEO}/unix_args.txt", "--nogui"]
+    before = mod_hashes(game)
+    print("Starting", phase, flush=True)
+    server = Server(command, game, phase)
+    try:
+        server.wait_for(r"\[Horizon compat\] complete", timeout=900)
+        server.console("save-all flush")
+        server.wait_for("Saved the game", timeout=180)
+    finally:
+        server.stop(timeout=180)
+    if server.process.returncode or not (game / "world/level.dat").is_file() or mod_hashes(game) != before:
+        raise RuntimeError(f"{phase}: failed shutdown, save, or JAR integrity check")
+    report = json.loads((game / "compat.json").read_text())
+    print(phase, {k: len(v) for k, v in report.items() if not k.startswith("registry ")}, flush=True)
+    return game
+
+
+def check_replay(folder, game, text, expected):
+    phase = game.name
+    baseline = (folder / f"{phase}.log").read_text(errors="replace")
+    if check_log(text, phase) or log_errors(text) - log_errors(baseline):
+        raise RuntimeError(f"{phase}: unexpected replay logs")
+    if json.loads((game / "compat.json").read_text()) != json.loads((folder / phase / "compat.json").read_text()):
+        raise RuntimeError(f"{phase}: probe changed during replay")
+    actual = placement_trace(text, expected)
+    for dim, row in expected.items():
+        if actual[dim]["order"] != row["order"]:
+            raise RuntimeError(f"{phase}: failed to replay feature order in {dim}")
+    if phase == "fast":
+        dim = "twilightforest:twilight_forest"
+        check_light_replay(text, dim, actual[dim]["order"])
+    return actual
+
+
+def replay_decoration(folder, template, stock, snapshots, fresh):
+    """Swap whole source-chunk feature passes; never replay individual block writes."""
+    replay = folder / "replay"
+    replay.mkdir()
+    (replay / "pack").symlink_to(folder / "pack")
+    logs = {phase: (folder / f"{phase}.log").read_text(errors="replace") for phase in fresh}
+    traces = {phase: placement_trace(logs[phase], chunks) for phase, chunks in fresh.items()}
+    calls = feature_calls(logs["control"])
+    targets = {"minecraft:the_nether", "twilightforest:twilight_forest",
+               "witchery:dream_world", "witchery:nightmare_world"}
+    if (calls.keys() != targets or calls != feature_calls(logs["fast"])
+            or any(set(traces["control"][dim]["order"]) != calls[dim].keys() for dim in targets)):
+        raise RuntimeError("Missing or differing placed feature sequences; inspect [feature-trace] logs")
+    results = {dim: {"control": traces["control"][dim], "fast": traces["fast"][dim],
+                     "original": block_comparison(fresh["control"][dim], fresh["fast"][dim])}
+               for dim in fresh["control"]}
+    for dim, writers in calls.items():
+        results[dim]["matched_feature_calls"] = sum(map(len, writers.values()))
+    for phase, donor in (("control", "fast"), ("fast", "control")):
+        game = launch(replay, template, phase, stock, order=traces[donor])
+        text = (replay / f"{phase}.log").read_text(errors="replace")
+        if feature_calls(text) != calls:
+            raise RuntimeError(f"{phase}: placed feature sequences changed during replay")
+        actual = check_replay(folder, game, text, traces[donor])
+        saved = check_save(game, snapshots.copy())
+        key = f"{phase}_with_{donor}_order_vs_{donor}"
+        for dim, row in results.items():
+            row[key] = block_comparison(fresh[donor][dim], saved[dim])
+            row[key]["initial"] = actual[dim]["initial"]
+        print(key, sum(row[key]["different"] for row in results.values()), "different block IDs")
+    (folder / "decoration.json").write_text(json.dumps(results, indent=2) + "\n")
+
+
+def isolate_bumblezone(folder, template, stock, snapshots, fresh):
+    """Hold writer order fixed and independently vary Minecraft's feature-sorter input."""
+    dim = "the_bumblezone:the_bumblezone"
+    order = placement_trace((folder / "fast.log").read_text(errors="replace"), fresh["fast"])
+    results = {}
+    controls = {}
+    for name in ("crystal_canyon", "hive_wall"):
+        branch = folder / name
+        branch.mkdir()
+        (branch / "pack").symlink_to(folder / "pack")
+        preferred = f"the_bumblezone:{name}"
+        chunks = {}
+        traces = {}
+        for phase in ("control", "fast"):
+            game = launch(branch, template, phase, stock, order=order, first_biome=preferred)
+            text = (branch / f"{phase}.log").read_text(errors="replace")
+            actual = check_replay(folder, game, text, order)
+            if actual[dim]["initial"] != order[dim]["initial"]:
+                raise RuntimeError(f"{game}: changed pre-decoration fingerprint")
+            traces[phase] = bumblezone_trace(text, preferred, order[dim]["order"])
+            chunks[phase] = check_save(game, snapshots.copy())
+        if traces["control"] != traces["fast"]:
+            raise RuntimeError(f"{name}: different biome order or feature seed inputs")
+        biomes, calls, index = traces["control"]
+        controls[name] = chunks["control"][dim]
+        differences = {key: block_comparison(ids, chunks["fast"][key])
+                       for key, ids in chunks["control"].items()}
+        diff = differences.pop(dim)
+        crystals = {phase: sum(section.count("the_bumblezone:glistering_honey_crystal")
+                               for section in sample[dim].values()) for phase, sample in chunks.items()}
+        results[name] = {
+            "biomes": biomes, "crystal_index": index, "calls": sum(map(len, calls.values())),
+            "glistering_honey_crystals": crystals, "stock_vs_fast": diff,
+            "stock_vs_original_fast": block_comparison(controls[name], fresh["fast"][dim]),
+            "other_dimensions": {key: row for key, row in differences.items() if row["different"]},
+        }
+        print(name, "crystal index", index, "stock vs fast:", diff["different"], "different block IDs")
+        for key, row in results[name]["other_dimensions"].items():
+            print("Other sample (diagnostic):", key, row["different"], "different block IDs")
+    results["stock_vs_stock"] = block_comparison(controls["crystal_canyon"], controls["hive_wall"])
+    (folder / "bumblezone.json").write_text(json.dumps(results, indent=2) + "\n")
+    if results["crystal_canyon"]["crystal_index"] == results["hive_wall"]["crystal_index"]:
+        raise RuntimeError("Biome input permutations did not vary the crystal index")
+    if any(results[name]["stock_vs_fast"]["different"] for name in controls):
+        raise RuntimeError("Same-order Bumblezone samples differ; see bumblezone.json")
+
+
+def check_variant(folder, game, pipeline):
+    expected = json.loads((folder / "fast/compat.json").read_text())
+    actual = json.loads((game / "compat.json").read_text())
+    text = (game.parent / "fast.log").read_text(errors="replace")
+    failures = check_log(text, "fast", pipeline=pipeline, parallel=False)
+    if actual != expected or actual.get("errors"):
+        failures.append("compatibility checks differ from fast")
+    control = (folder / "control.log").read_text(errors="replace")
+    if log_errors(text) - log_errors(control):
+        failures.append("additional errors vs stock control")
+    if failures:
+        raise RuntimeError(f"{game}: {failures}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("template", type=Path, help="--native-terrain --private-java installation")
+    parser.add_argument("--repeat-control", action="store_true", help="also measure stock vs stock generation noise")
+    parser.add_argument("--isolate-generation", action="store_true",
+                        help="repeat stock and also run native-only and serial pipeline branches")
+    parser.add_argument("--replay-decoration", action="store_true",
+                        help="trace fresh generation, then swap the two decoration orders in disposable copies")
+    parser.add_argument("--isolate-bumblezone", action="store_true",
+                        help="compare stock and fast under two controlled Bumblezone biome orders")
+    args = parser.parse_args()
+    template = args.template.resolve()
+    os.environ["JAVA_HOME"] = str(template / "runtime")
+    folder = Path(tempfile.mkdtemp(dir=work, prefix="compat-"))
+    print(folder, flush=True)
+    pack = folder / "pack"
+    stage_server(parent=folder).rename(pack)
+    (folder / "jars.json").write_text(json.dumps(mod_hashes(pack), indent=2))
+    compile_probe(template, pack / MOD, trace=args.replay_decoration or args.isolate_bumblezone)
+    snapshots = {}
+    stock = launch(folder, template, "stock", None)
+    check_save(stock, snapshots)
+    initial = snapshots.copy()
+    # Both branches get separate copies of exactly the same stopped world.
+    control = launch(folder, template, "control", stock)
+    # Compare the same fresh positions on both branches as well as across reloads.
+    fresh = {"control": check_save(control, snapshots)}
+    replay_input = snapshots.copy()
+    fast = launch(folder, template, "fast", stock)
+    fresh["fast"] = check_save(fast, snapshots)
+    check_save(launch(folder, template, "return", fast), snapshots)
+    compare(folder)
+    if args.replay_decoration:
+        replay_decoration(folder, template, stock, replay_input, fresh)
+    if args.isolate_bumblezone:
+        isolate_bumblezone(folder, template, stock, replay_input, fresh)
+    if args.repeat_control or args.isolate_generation:
+        repeat = folder / "repeat"
+        repeat.mkdir()
+        (repeat / "pack").symlink_to(pack)
+        baseline = launch(repeat, template, "control", stock)
+        variants = {}
+        if args.isolate_generation:
+            for name, pipeline in (("native", False), ("serial", True)):
+                variant = folder / name
+                variant.mkdir()
+                (variant / "pack").symlink_to(pack)
+                game = launch(variant, template, "fast", stock, pipeline=pipeline)
+                check_variant(folder, game, pipeline)
+                check_save(game, initial.copy())
+                variants[name] = game
+        compare_generation(folder, baseline, variants)
+
+
+if __name__ == "__main__":
+    main()

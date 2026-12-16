@@ -44,6 +44,19 @@ public final class ItemProbe {
         }
         if (!managed) return;
         if (droppedAt < 0 && valueAt.startsWith("ftb:blaze_block ") && value.startsWith("ftb:blaze_block count=2 ")) {
+            String[] machines = {"ae2:charger", "refinedstorage:controller", "ironfurnaces:iron_furnace",
+                    "functionalstorage:oak_1"};
+            for (int i = 0; i < machines.length; i++) {
+                var target = pos.offset(i + 1, 0, 0);
+                var block = player.level().getBlockState(target).getBlock();
+                if (!machines[i].equals(BuiltInRegistries.BLOCK.getKey(block).toString())
+                        || player.level().getBlockEntity(target) == null) return;
+            }
+            String[] expected = {"sophisticatedbackpacks:backpack", "ae2:logic_processor", "oritech:coal_dust"};
+            for (int i = 0; i < expected.length; i++) {
+                var slot = player.getInventory().getItem(i + 1);
+                if (slot.getCount() != 1 || !expected[i].equals(items.getKey(slot.getItem()).toString())) return;
+            }
             if (!player.drop(false)) throw new IllegalStateException("Client refused the item drop");
             droppedAt = player.tickCount;
             System.out.println("[item-probe] managed block and inventory synced");

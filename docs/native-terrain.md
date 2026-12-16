@@ -273,9 +273,19 @@ each server, mod update and data-pack change.
   surface work goes to Minecraft's worker pool. A separate pool allows
   up to one decoration job per two visible processors (minimum one,
   maximum five), one spare light handoff and two carving lanes. Idle workers time out.
-  Features reserve a 3×3 area, light setup its center. Jobs whose areas
-  overlap or whose structure references include the same origin chunk
-  cannot run together. The oldest pending job also reserves its area.
+  Features reserve a 3×3 area. A light handoff can affect a neighboring
+  section, so it cannot run alongside a feature centered within two
+  chunks (including diagonals). Separate light centers may still overlap.
+  Two features sharing a structure origin cannot run together. The
+  oldest pending job also reserves its area.
+* In both pipeline modes, before queuing light setup, Horizon checks the
+  generation cache for nearby feature passes already submitted to
+  Minecraft, including passes deferred before reaching the write queue.
+  It waits asynchronously for those passes without occupying a worker,
+  requesting another chunk or waiting for later submissions. The shutdown
+  counter `lightWaits` counts handoffs deferred this way. This addresses
+  [light-sensitive placements](compatibility.md#twilight-forest-light-during-mushroom-placement),
+  not every source of generation order differences.
 * Structure starts remain serial. The second carving lane is enabled
   only after protecting Minecraft's shared biome initialization, making
   the reviewed Better Caves controller's visited set concurrent and
@@ -447,6 +457,21 @@ doesn't reproduce the cost of a player logging into a Windows server.
 The new diagonal test with the preloaded origin and 3×3 departure also
 reported zero missing samples and no overload warning, but had a longest
 tick interval of **869 ms**. A visible hitch is still possible.
+
+#### Light handoff regression test (Evolution 2 1.12.0, Linux x86-64)
+
+We ran one fresh straight flight per build, using seed 420042, eight
+processors visible to Java 25, a 6,144 MiB heap, 441 warmup chunks and
+1,008 timed chunks. Only the Horizon terrain JAR changed.
+
+| Build | FULL chunks/s | p95 strip gap | Longest gap | p95 tick interval |
+| --- | ---: | ---: | ---: | ---: |
+| Previous fast | 50.91 | 1.11 s | 2.15 s | 61.9 ms |
+| Fast with light fence | 51.55 | 1.19 s | 1.90 s | 59.8 ms |
+
+The patched run deferred 1,338 light handoffs. Both saved all 1,449
+requested chunks as FULL with no overload warnings. Both exceeded 50
+chunks/s; one run each does not establish a speedup.
 
 #### Earlier straight flight measurements (Evolution 2 1.12.0, Linux x86-64)
 

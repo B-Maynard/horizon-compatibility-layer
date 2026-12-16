@@ -1,10 +1,12 @@
 package horizon.terrain;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.io.*;
 import java.util.zip.InflaterInputStream;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.StaticCache2D;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -197,6 +199,32 @@ public final class TerrainParity {
             throw new AssertionError("paced past expiration or released twice");
     }
 
+    private static void featureFence() {
+        var fence = new FeatureFence<Object>();
+        var cache = StaticCache2D.create(0, 0, 3, (x, z) -> new Object());
+        var other = StaticCache2D.create(0, 0, 1, (x, z) -> new Object());
+        var near = new CompletableFuture<Void>();
+        var corner = new CompletableFuture<Void>();
+        var far = new CompletableFuture<Void>();
+        fence.track(cache.get(-1, 0), near);
+        fence.track(cache.get(2, -2), corner);
+        fence.track(cache.get(3, 0), far);
+        if (!fence.beforeLight(other, 0, 0).isDone()) throw new AssertionError("cross-world dependency");
+        var ready = fence.beforeLight(cache, 0, 0);
+        var later = new CompletableFuture<Void>();
+        fence.track(cache.get(1, 0), later);
+        near.complete(null);
+        if (ready.isDone()) throw new AssertionError("missed diagonal writer");
+        corner.cancel(false);
+        if (!ready.isDone() || ready.isCompletedExceptionally()) throw new AssertionError("stuck light");
+        var edge = fence.beforeLight(cache, 3, 1);
+        far.complete(null);
+        if (edge.isDone()) throw new AssertionError("missed later writer");
+        later.completeExceptionally(new IllegalStateException("test"));
+        if (!edge.isDone() || edge.isCompletedExceptionally() || !later.isCompletedExceptionally()
+                || !fence.beforeLight(cache, 0, 0).isDone()) throw new AssertionError("failure handling");
+    }
+
     private static void decoration() {
         var ready = new ArrayDeque<Runnable>();
         var order = new StringBuilder();
@@ -207,8 +235,8 @@ public final class TerrainParity {
         queue.schedule(0, 0, 1, none, () -> order.append('b')); // diagonal collision
         queue.schedule(2, 0, 1, none, () -> order.append('c')); // blocked by pending b
         queue.schedule(30, 40, 1, new long[]{500L}, () -> order.append('d')); // distant structure
-        queue.schedule(-2, 0, 0, none, () -> order.append('e')); // independent light
-        queue.schedule(-2, -1, 0, none, () -> order.append('f')); // touches a
+        queue.schedule(-2, -5, 0, none, () -> order.append('e')); // independent light
+        queue.schedule(-2, -4, 0, none, () -> order.append('f')); // adjacent light can reach a
         if (ready.size() != 2) throw new AssertionError("unsafe or serialized decoration");
         ready.removeLast().run();
         if (ready.size() != 1 || !order.toString().equals("e")) throw new AssertionError("light conflict");
@@ -260,6 +288,7 @@ public final class TerrainParity {
         if (args.length == 1 && args[0].equals("plans")) {
             lattice();
             decoration();
+            featureFence();
             headings();
             arrivals();
             templates();

@@ -162,6 +162,7 @@ public final class Terrain {
                 + " dispatched=" + GenerationPipeline.dispatched.sum()
                 + " interpolationChecks=" + Interpolation.verified.sum() + " surfaceHits=" + SurfaceMemo.hits.sum()
                 + " tailCells=" + tails.sum() + " overlaps=" + GenerationPipeline.overlaps()
+                + " lightWaits=" + GenerationPipeline.lightWaits.sum()
                 + " latticeHits=" + SliceMemo.hits.sum() + " latticeChecks=" + SliceMemo.verified.sum()
                 + " normalChecks=" + NormalPlan.checks.sum() + " blendedChecks=" + BlendedPlan.checks.sum()
                 + " planarChecks=" + PlanarNoise.checks.sum() + " volumeChecks=" + NormalPlan.volumeChecks.sum()

@@ -62,6 +62,13 @@ public final class GenerationPipeline {
 
     public static boolean parallel() { return DECORATION != null; }
     static long overlaps() { return DECORATION == null ? 0 : DECORATION.overlaps.sum(); }
+    private static final FeatureFence<GenerationChunkHolder> PENDING = new FeatureFence<>();
+    static final LongAdder lightWaits = new LongAdder();
+
+    public static void trackFeatures(GenerationChunkHolder holder, CompletableFuture<ChunkAccess> features) {
+        if (ACTIVE) PENDING.track(holder, features);
+    }
+
     static final LongAdder dispatched = new LongAdder();
 
     static boolean active() { return ACTIVE; }
@@ -85,6 +92,20 @@ public final class GenerationPipeline {
         // ChunkStep still owns dependency checks, status publication and failure
         // propagation. No worker blocks on its own pool.
         dispatched.increment();
+        if (status == ChunkStatus.INITIALIZE_LIGHT) {
+            var pos = chunk.getPos();
+            var ready = PENDING.beforeLight(cache, pos.x(), pos.z());
+            if (!ready.isDone()) {
+                lightWaits.increment();
+                return ready.thenCompose(unused -> dispatch(task, context, step, cache, chunk, lane));
+            }
+        }
+        return dispatch(task, context, step, cache, chunk, lane);
+    }
+
+    private static CompletableFuture<ChunkAccess> dispatch(ChunkStatusTask task, WorldGenContext context,
+            ChunkStep step, StaticCache2D<GenerationChunkHolder> cache, ChunkAccess chunk, ConsecutiveExecutor lane) {
+        var status = step.targetStatus();
         Executor executor = lane::schedule;
         if (lane == SURFACE && DECORATION != null && step.blockStateWriteRadius() == 0) {
             // Surface rules write only this chunk. Neighboring biomes are

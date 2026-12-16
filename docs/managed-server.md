@@ -258,6 +258,13 @@ Start this older installation with `scripts/evolution run`, not the new
 start scripts. Substitute `scripts/evolution` for `./start.sh` in the CLI
 examples above. The automated installer does not modify this world.
 
+## Mod compatibility
+
+The [Evolution 2 compatibility suite](compatibility.md) tests the installed
+fast launcher against stock NeoForge, including opening a copy of a stock
+save, exercising machines and returning the save to stock. It also covers
+the client sync test below.
+
 ## Integration test (legacy Linux harness)
 
 After `scripts/prepare-client`, run `scripts/test-managed` with Bubblewrap,
@@ -270,10 +277,14 @@ server and client together.
 
 The default test uses one real full-pack client and the Horizon CLI. It
 checks the runtime mod list via the supervisor API, joins at the pyramid,
-sends a KubeJS block and item stack from the server, requests a drop
-through the client, and inspects the world block and saved player slot
-after restarting. The test has no account credentials. It does not prove
-authenticated Internet access, long-running stability, quest completion,
+sends a KubeJS block, four modded machines and several item stacks,
+requests a drop through the client, and inspects the world blocks, block
+entities and saved inventory after restarting. Pass `--terrain TerrainTest`
+to include the terrain add-on from a native Linux installation and require
+an active parallel pipeline. Pass `--stock` instead for a plain NeoForge
+control join without the supervisor or restart. Both runs check two saved
+quest completions. The test has no account credentials. It does not prove
+authenticated Internet access, long-running stability, complete progression
 or compatibility of every machine and dimension.
 
 Use `scripts/test-managed --two-clients` on a larger machine to keep Owner

@@ -4,8 +4,13 @@ from pathlib import Path
 import shutil
 
 from neo_profile import ROOT, profile
+from pack_files import digest
 
 NEO = ROOT / ".work" / profile("26.1.2")["NEO_DIR"]
+
+
+def mod_hashes(game):
+    return {p.name: digest(p) for p in sorted((game / "mods").glob("*.jar"))}
 
 
 def sandbox(game):

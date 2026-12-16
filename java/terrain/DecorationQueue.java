@@ -14,7 +14,9 @@ import java.util.concurrent.atomic.LongAdder;
 final class DecorationQueue {
     private record Job(int x, int z, int radius, long[] starts, Runnable action) {
         boolean conflicts(Job other) {
-            int distance = radius + other.radius;
+            // Light handoffs may overlap each other at distinct centers,
+            // but not a writer that can see the neighboring light data.
+            int distance = radius == 0 && other.radius == 0 ? 0 : FeatureFence.REACH;
             if (Math.abs((long)x - other.x) <= distance && Math.abs((long)z - other.z) <= distance) return true;
             // Two nonadjacent chunks can still share a StructureStart. Its
             // origin chunk is enough to conservatively identify that case.

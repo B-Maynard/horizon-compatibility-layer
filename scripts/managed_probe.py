@@ -1,6 +1,7 @@
 """Runs inside test-managed's private namespace."""
 from contextlib import contextmanager
 import json
+import os
 from pathlib import Path
 import queue
 import subprocess
@@ -8,6 +9,9 @@ from http.client import HTTPConnection
 import threading
 
 SUPERVISOR = "/horizon-server"
+STOCK = os.getenv("HORIZON_STOCK_NEOFORGE")
+MACHINES = ("ae2:charger", "refinedstorage:controller", "ironfurnaces:iron_furnace", "functionalstorage:oak_1")
+ITEMS = ("sophisticatedbackpacks:backpack", "ae2:logic_processor", "oritech:coal_dust")
 
 
 def cli(*args):
@@ -37,29 +41,38 @@ def check_bridge():
 @contextmanager
 def running(log):
     ready = queue.Queue()
+    command = [SUPERVISOR, "run"]
+    marker = "[Horizon/INFO]: Done (NeoForge control ready)"
+    if STOCK:
+        command = ["/jdk/bin/java", "-Xmx4608m", "-Dterminal.jline=false",
+                   f"@libraries/net/neoforged/neoforge/{STOCK}/unix_args.txt", "--nogui"]
+        marker = "[minecraft/DedicatedServer]: Done ("
 
     def collect():
         with open(log, "w") as out:
             for line in process.stdout:
                 out.write(line)
                 out.flush()
-                if "[Horizon/INFO]: Done (NeoForge control ready)" in line:
+                if marker in line:
                     ready.put(True)
         ready.put(False)
 
-    process = subprocess.Popen([SUPERVISOR, "run"], text=True, errors="replace", stdin=subprocess.PIPE,
+    process = subprocess.Popen(command, text=True, errors="replace", stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     thread = threading.Thread(target=collect)
     thread.start()
     try:
         if not ready.get(timeout=900):
             raise RuntimeError(f"Startup failed: see {log}")
-        if "players online" not in cli("cmd", "list"):
-            raise RuntimeError("No console feedback")
-        if json.loads(cli("status", "--json"))["phase"] != "running":
-            raise RuntimeError("Supervisor did not reach running phase")
-        check_bridge()
-        yield
+        if STOCK:
+            yield lambda cmd: print(cmd, file=process.stdin, flush=True)
+        else:
+            if "players online" not in cli("cmd", "list"):
+                raise RuntimeError("No console feedback")
+            if json.loads(cli("status", "--json"))["phase"] != "running":
+                raise RuntimeError("Supervisor did not reach running phase")
+            check_bridge()
+            yield lambda cmd: cli("cmd", cmd)
     finally:
         if process.poll() is None:
             process.stdin.write("stop\n")
@@ -70,7 +83,7 @@ def running(log):
         raise RuntimeError("Server did not save and shut down cleanly")
 
 
-def join():
+def join(send):
     clients = json.loads(Path("clients.json").read_text())
     events = queue.Queue()
 
@@ -96,12 +109,17 @@ def join():
         result = events.get(timeout=1200)
         if result != (name, "joined"):
             raise RuntimeError(f"Unexpected client state {result}; see join.log")
-    online = cli("cmd", "list")
-    if any(name not in online for name in clients):
-        raise RuntimeError("Player missing")
-    cli("cmd", "setblock 0 270 47 ftb:blaze_block")
+    if not STOCK:
+        online = cli("cmd", "list")
+        if any(name not in online for name in clients):
+            raise RuntimeError("Player missing")
+    for x, block in enumerate(MACHINES, 1):
+        send(f"setblock {x} 270 47 {block}")
+    send("setblock 0 270 47 ftb:blaze_block")
     for name in clients:
-        cli("cmd", f"item replace entity {name} weapon.mainhand with ftb:blaze_block 2")
+        for slot, item in enumerate(ITEMS, 1):
+            send(f"item replace entity {name} hotbar.{slot} with {item}")
+        send(f"item replace entity {name} weapon.mainhand with ftb:blaze_block 2")
     for _ in clients:
         name, result = events.get(timeout=180)
         if result != "synced":
@@ -109,14 +127,25 @@ def join():
 
 
 def verify():
+    for x, block in enumerate(MACHINES, 1):
+        if "Test passed" not in cli("cmd", f"execute if block {x} 270 47 {block} if data block {x} 270 47 id"):
+            raise RuntimeError(f"Missing block or block entity: {block}")
     if "Test passed" not in cli("cmd", "execute if block 0 270 47 ftb:blaze_block"):
         raise RuntimeError("Missing block")
 
 
-with running("first.log"):
-    join()
-    verify()
-    cli("cmd", "save-all flush")
-with running("restart.log"):
-    verify()
-print("Full-pack join, block and inventory sync, save and restart passed")
+with running("control.log" if STOCK else "first.log") as send:
+    join(send)
+    if not STOCK:
+        verify()
+        send("save-all flush")
+if not STOCK:
+    with running("restart.log"):
+        verify()
+if os.getenv("HORIZON_TERRAIN") == "on":
+    for log in ("first.log", "restart.log"):
+        text = Path(log).read_text()
+        if ("[Horizon terrain] mode=on pipeline=true parallel=true" not in text
+                or "[Horizon terrain] Java fallback" in text or "enabled=false columnPlans=" in text):
+            raise RuntimeError(f"Terrain not active throughout {log}")
+print("Stock control join and save passed" if STOCK else "Full-pack join, block and inventory sync, save and restart passed")

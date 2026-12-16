@@ -15,6 +15,10 @@ enable all three settings. Use a disposable test world: generation order
 and decoration can differ. See the [flight benchmark](docs/native-terrain.md#moving-frontier-benchmark)
 for results and limitations.
 
+**Compatibility:** See the [Evolution 2 test results](docs/compatibility.md)
+for the stock → fast → stock save test, full client join, and per-mod coverage.
+Loading a JAR isn't a test of every feature it adds.
+
 ### Automated setup (Linux and Windows)
 
 Extract the repository ZIP or open your checkout. Run the installer from

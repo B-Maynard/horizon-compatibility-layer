@@ -11,22 +11,43 @@ from smoke import work
 from mining import offline_id
 from world_compare import read_dat
 from client_fixture import item_observer
-from neo_profile import ROOT
-from pack_sandbox import sandbox, display, client_args
+from compat_report import check_player_quests
+from managed_config import stage_server
+from neo_profile import ROOT, profile
+from pack_sandbox import sandbox, display, client_args, mod_hashes
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--two-clients", action="store_true", help="keep Owner connected while Visitor joins (extra RAM)")
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--stock", action="store_true", help="run the same join against plain NeoForge instead")
+mode.add_argument("--terrain", type=Path, help="also test the fast pipeline from a native terrain install")
 options = parser.parse_args()
 run = Path(tempfile.mkdtemp(dir=work, prefix="multiplayer-"))
 print(run, flush=True)
 game = run / "server"
-subprocess.run([ROOT / "scripts/evolution", "--dir", game, "init"], check=True)
-config = game / "server.toml"
-config.write_text(config.read_text().replace(str(work / "resources"), "/resources")
-                  .replace("online_mode = true", "online_mode = false")
-                  .replace("whitelist = true", "whitelist = false")
-                  .replace("distance = 10", "distance = 3")
-                  .replace("[world]", '[world]\nseed = "420042"'))
+if options.stock:
+    stage_server(parent=run).rename(game)
+    (game / "libraries").mkdir()
+    shutil.copyfile(work / "server/eula.txt", game / "eula.txt")
+    settings = (game / "default-server.properties").read_text()
+    settings += ("\nserver-ip=127.0.0.1\nlevel-seed=420042\nview-distance=3\nsimulation-distance=3\n"
+                 "online-mode=false\nwhite-list=false\n")
+    for name in ("default-server.properties", "server.properties"):
+        (game / name).write_text(settings)
+    mounts = ["--setenv", "HORIZON_STOCK_NEOFORGE", profile("26.1.2")["NEOFORGE"]]
+else:
+    subprocess.run([ROOT / "scripts/evolution", "--dir", game, "init"], check=True)
+    if options.terrain:
+        for file in ("mods/horizon-terrain.jar", "libhorizon_terrain.so"):
+            shutil.copyfile(options.terrain / file, game / file)
+    config = game / "server.toml"
+    config.write_text(config.read_text().replace(str(work / "resources"), "/resources")
+                      .replace("online_mode = true", "online_mode = false")
+                      .replace("whitelist = true", "whitelist = false")
+                      .replace("distance = 10", "distance = 3")
+                      .replace("[world]", '[world]\nseed = "420042"'))
+    mounts = ["--ro-bind", work / "engine-bin/horizon-server", "/horizon-server",
+              "--ro-bind", work / "resources", "/resources"]
 stage = subprocess.check_output([ROOT / "scripts/stage-pack", "--client"], text=True)
 client = run / "client"
 Path(stage.splitlines()[-1]).rename(client)
@@ -35,7 +56,6 @@ clients = {"Owner": client}
 if options.two_clients:
     clients["Visitor"] = shutil.copytree(client, run / "visitor")
 launches = {}
-mounts = []
 for name, folder in clients.items():
     mount = "/" + folder.name + "-game"
     mounts.extend(["--bind", folder, mount])
@@ -44,18 +64,27 @@ for name, folder in clients.items():
 (game / "clients.json").write_text(json.dumps(launches))
 command = sandbox(game) + display() + [
     *mounts,
-    "--ro-bind", work / "engine-bin/horizon-server", "/horizon-server",
-    "--ro-bind", work / "resources", "/resources",
     "--ro-bind", ROOT / "scripts/managed_probe.py", "/probe.py",
     "--setenv", "HORIZON_PACK_LOOPBACK_TEST", "1",
     "--setenv", "HORIZON_PACK_HEAP_MIB", "4608",
     "--setenv", "HORIZON_TEST_MANAGED", "1",
     "--setenv", "JAVA_TOOL_OPTIONS", "-XX:ActiveProcessorCount=3 -Duser.home=/tmp",
+    *(["--setenv", "HORIZON_TERRAIN", "on", "--setenv", "HORIZON_TERRAIN_PIPELINE", "on",
+       "--setenv", "HORIZON_TERRAIN_PARALLEL", "on"] if options.terrain else []),
     "python3", "-u", "/probe.py",
 ]
+before = {folder: mod_hashes(folder) for folder in [game, *clients.values()]}
 subprocess.run(command, check=True, timeout=4200)
+for folder, expected in before.items():
+    if mod_hashes(folder) != expected:
+        raise RuntimeError(f"Mod files changed in {folder}")
 for name in clients:
+    check_player_quests(game / "world", offline_id(name))
     data = read_dat(game / "world/players/data" / f"{offline_id(name)}.dat")
+    for slot, item in enumerate(("sophisticatedbackpacks:backpack", "ae2:logic_processor",
+                                 "oritech:coal_dust"), 1):
+        if not any(s["Slot"] == slot and s["id"] == item for s in data["Inventory"]):
+            raise RuntimeError(f"{name}: missing saved {item}")
     held = [stack for stack in data["Inventory"] if stack["Slot"] == data["SelectedItemSlot"]]
     if len(held) != 1 or held[0]["id"] != "ftb:blaze_block" or held[0].get("count", 1) != 1:
         raise RuntimeError(f"{name}: expected one saved blaze block after dropping one, got {held}")
