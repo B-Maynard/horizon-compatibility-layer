@@ -7,6 +7,7 @@ if not exist "horizon_terrain.dll" goto missing
 set "HORIZON_TERRAIN=on"
 set "HORIZON_TERRAIN_PIPELINE=on"
 set "HORIZON_TERRAIN_PARALLEL=on"
+if not defined HORIZON_TERRAIN_JVM set "HORIZON_TERRAIN_JVM=on"
 echo Requesting experimental terrain + parallel pipeline. Check the [Horizon terrain] server log for active status.
 call .\start.bat %*
 exit /b %errorlevel%

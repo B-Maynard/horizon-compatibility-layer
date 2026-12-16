@@ -4,7 +4,9 @@ import horizon.terrain.*;
 import java.util.*;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.synth.BlendedNoise;
 import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -12,6 +14,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class CellMixin implements BoundDensity.Cell, Interpolation.Owner {
     @Unique private final Interpolation horizon$cursor = new Interpolation();
     public Interpolation horizon$cursor() { return horizon$cursor; }
+
+    // wrapNew returns these immutable records unchanged (or simply unwraps
+    // a holder). Hashing every nested spline on every visit is unnecessary.
+    // Preserve the original equality map for markers, all possible bound
+    // plans and unknown mods, which can depend on shared object identity.
+    @Invoker("wrapNew") protected abstract DensityFunction horizon$wrapNew(DensityFunction key);
+
+    // ModernFix replaces computeIfAbsent with separate get and put calls.
+    // Intercept the binding decision, not one map implementation.
+    @Inject(method = "wrap", at = @At("HEAD"), cancellable = true, require = 0)
+    private void horizon$wrap(DensityFunction key, CallbackInfoReturnable<DensityFunction> result) {
+        if (!Terrain.enabled || Terrain.VERIFY) return;
+        if (key instanceof BoundDensity.Binary node && !BoundDensity.candidate(node)) {
+            result.setReturnValue(horizon$wrapNew(key));
+            return;
+        }
+        switch (key.getClass().getName()) {
+            case "net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder",
+                 "net.minecraft.world.level.levelgen.DensityFunctions$Spline",
+                 "net.minecraft.world.level.levelgen.DensityFunctions$RangeChoice",
+                 "net.minecraft.world.level.levelgen.DensityFunctions$MulOrAdd",
+                 "net.minecraft.world.level.levelgen.DensityFunctions$Mapped",
+                 "net.minecraft.world.level.levelgen.DensityFunctions$Clamp" ->
+                    result.setReturnValue(horizon$wrapNew(key));
+        }
+    }
 
     @Shadow @Final private Blender blender;
     @Unique private SurfaceMemo horizon$levels;
@@ -41,7 +69,7 @@ abstract class CellMixin implements BoundDensity.Cell, Interpolation.Owner {
     @Unique private boolean horizon$bound;
     @Unique private SliceMemo horizon$slices;
     @Unique private SliceMemo.Column horizon$known;
-    @Unique private int horizon$next, horizon$checks;
+    @Unique private int horizon$next;
     @Unique private long horizon$start;
     @Unique private double[] horizon$values;
 
@@ -55,23 +83,33 @@ abstract class CellMixin implements BoundDensity.Cell, Interpolation.Owner {
         var fn = (DensityFunction)target;
         if (!horizon$bound) {
             horizon$bound = true;
-            if (Terrain.enabled && horizon$levels != null && cellCountXZ == 4 && cellWidth == 4
+            if (Terrain.enabled && horizon$levels != null && (cellCountXZ == 1 || cellCountXZ == 4)
+                    && cellWidth == 4
                     && horizon$levels.slices.matches(interpolators, cellNoiseMinY, cellHeight, cellCountY + 1))
                 horizon$slices = horizon$levels.slices;
         }
         int x = cellStartBlockX, z = cellStartBlockZ;
-        if (horizon$slices == null || !Terrain.enabled || ((x & 15) != 0 && (z & 15) != 0)) {
+        if (horizon$slices == null || !Terrain.enabled) {
             fn.fillArray(out, context);
             return;
         }
         if (target == interpolators.getFirst()) {
+            // Structure height probes fill one cell instead of a whole
+            // chunk. Reuse those samples even away from chunk edges, but
+            // don't evict useful entries for one-off interior columns.
             horizon$known = horizon$slices.get(x, z);
             horizon$start = interpolationCounter;
             horizon$next = 0;
-            horizon$values = horizon$known == null || Terrain.VERIFY || (horizon$checks++ & 31) == 0
-                    ? new double[out.length * interpolators.size()] : null;
+            boolean record = horizon$known == null
+                    ? cellCountXZ == 1 || (x & 15) == 0 || (z & 15) == 0
+                    : horizon$slices.shouldCheck();
+            horizon$values = record ? new double[out.length * interpolators.size()] : null;
         }
         var known = horizon$known;
+        if (known == null && horizon$values == null) {
+            fn.fillArray(out, context);
+            return;
+        }
         if (horizon$values != null) {
             fn.fillArray(out, context);
             System.arraycopy(out, 0, horizon$values, horizon$next, out.length);
@@ -103,6 +141,14 @@ abstract class CellMixin implements BoundDensity.Cell, Interpolation.Owner {
     // samples, splice anything into the global registries or touch other sizes.
     @Inject(method = "wrapNew", at = @At("RETURN"), cancellable = true, require = 0)
     private void horizon$bind(DensityFunction original, CallbackInfoReturnable<DensityFunction> result) {
+        if (Terrain.enabled && result.getReturnValue() == original) {
+            var leaf = PlanarNoise.bind(original, this);
+            if (leaf != original) result.setReturnValue(leaf);
+        }
+        if (Terrain.enabled && result.getReturnValue() instanceof BlendedNoise noise) {
+            var plan = BlendedPlan.bind(noise);
+            if (plan != noise) result.setReturnValue(plan);
+        }
         if (Terrain.enabled && cellWidth == 4 && (cellHeight == 4 || cellHeight == 8)
                 && result.getReturnValue() instanceof BoundDensity.Binary node) {
             DensityFunction plan = BoundDensity.match(node, this, cellHeight * 16);

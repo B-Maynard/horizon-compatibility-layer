@@ -10,5 +10,6 @@ if [ ! -f mods/horizon-terrain.jar ] || [ ! -f libhorizon_terrain.so ]; then
     exit 1
 fi
 export HORIZON_TERRAIN=on HORIZON_TERRAIN_PIPELINE=on HORIZON_TERRAIN_PARALLEL=on
+export HORIZON_TERRAIN_JVM="${HORIZON_TERRAIN_JVM:-on}"
 echo "Requesting experimental terrain + parallel pipeline. Check the [Horizon terrain] server log for active status."
 exec ./start.sh "$@"

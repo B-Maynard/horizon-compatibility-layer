@@ -2,6 +2,7 @@ package horizon.terrain;
 
 import java.lang.reflect.Modifier;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.concurrent.atomic.LongAdder;
 import net.minecraft.core.Holder;
@@ -9,7 +10,7 @@ import net.minecraft.util.CubicSpline;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.neoforged.fml.ModList;
 
-/** Immutable samples along shared 4-block lattice edges. Owned by one RandomState. */
+/** Immutable samples on the 4-block lattice. Owned by one RandomState. */
 public final class SliceMemo {
     public interface Key {
         void horizon$source(Object marker);
@@ -18,7 +19,14 @@ public final class SliceMemo {
 
     public record Column(int x, int z, double[] samples, long steps, int y, int offset, int index) {}
     static final LongAdder hits = new LongAdder(), verified = new LongAdder();
-    private final AtomicReferenceArray<Column> cache = new AtomicReferenceArray<>(2048);
+    private final AtomicReferenceArray<Column> cache = new AtomicReferenceArray<>(8192);
+    // Sample per seeded router, not per short-lived NoiseChunk. A structure
+    // probe can have just one hit; resetting on each probe re-ran all of them.
+    private final AtomicInteger checks = new AtomicInteger();
+    public boolean shouldCheck() {
+        return Terrain.VERIFY || (checks.getAndIncrement() & 31) == 0;
+    }
+
     private Object[] roots;
     private int min, height, length;
     private boolean allowed;
@@ -98,7 +106,7 @@ public final class SliceMemo {
 
     private int slot(int x, int z) {
         long key = ((long)x << 32) ^ (z & 0xffffffffL);
-        return (int)((key ^ (key >>> 29)) * 0x9e3779b97f4a7c15L >>> 53);
+        return (int)((key ^ (key >>> 29)) * 0x9e3779b97f4a7c15L >>> 51);
     }
 
     public Column get(int x, int z) {

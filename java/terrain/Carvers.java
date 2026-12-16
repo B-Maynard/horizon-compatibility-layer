@@ -3,19 +3,17 @@ package horizon.terrain;
 import java.util.*;
 import java.util.concurrent.atomic.LongAdder;
 import net.minecraft.server.level.ServerLevel;
-import net.neoforged.fml.ModList;
 
 /** Per-level opt-in, after both shared caches have been made thread-safe.
  * Unknown carver implementations stay on the original single writer. */
 public final class Carvers {
+    public record Thresholds(int top, int bottom, int cutoff, Map<Integer, Float> values) {}
     private static final Set<ServerLevel> ready = Collections.newSetFromMap(new WeakHashMap<>());
     private static volatile boolean biomeGuard;
     static final LongAdder concurrent = new LongAdder();
 
     public static boolean supported() {
-        return GenerationPipeline.parallel() && ModList.get().getModContainerById("bettercaves")
-                .map(mod -> mod.getModInfo().getVersion().toString().equals("26.1.2-NeoForge-4.1.2"))
-                .orElse(false);
+        return GenerationPipeline.parallel() && CaveCubes.SUPPORTED;
     }
 
     public static void guarded() {

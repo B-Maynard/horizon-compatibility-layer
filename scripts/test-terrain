@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 from neo_profile import ROOT, profile
 
@@ -72,17 +73,63 @@ def flight_elapsed(lines):
     return times[-1] / 1000
 
 
-def driver(template, game):
+def check_ticks(lines):
+    # Keep startup (pack initialization, forceload commands) separate
+    # from overload during the measured route. Never suppress warnings.
+    try:
+        start = next(i for i, line in enumerate(lines) if "[Horizon flight] started" in line)
+        end = next(i for i, line in enumerate(lines) if "[Horizon flight] finished" in line)
+    except StopIteration as exc:
+        raise RuntimeError("Missing flight boundary") from exc
+    warmup = next((i for i, line in enumerate(lines[:start]) if "[Horizon flight] warmup" in line), start)
+    warnings = [line for line in lines[warmup:end] if "Can't keep up!" in line]
+    report = next((line for line in lines[start:end] if "[Horizon flight] ticks=" in line
+                   or "[Horizon track] missing=" in line), None)
+    if not report:
+        raise RuntimeError("Missing route tick report")
+    print(report, flush=True)
+    for phase, other in (("before warmup", lines[:warmup]), ("after flight", lines[end + 1:])):
+        for line in other:
+            if "Can't keep up!" in line:
+                print(f"Overload {phase}: {line}", flush=True)
+    if warnings:
+        raise RuntimeError(f"{len(warnings)} overload warnings during route: {warnings[0]}")
+
+
+def check_track(lines, report, period=10):
+    # The first transition follows a variable warmup. All 47 remaining
+    # transitions are adjacent and at most ten ticks apart, so each should issue a hint.
+    hints = re.search(r"\bflightHints=(\d+)", report)
+    if (not hints or int(hints[1]) < 47 or not re.search(r"\barrivals=1\b", report)
+            or not re.search(r"\bpaced=[1-9]\d*", report)):
+        raise RuntimeError("Arrival pacing or flight hints missing on the player route")
+    result = re.search(r"\[Horizon track\] missing=(\d+)", "\n".join(lines))
+    if not result or int(result[1]):
+        raise RuntimeError("Player outran the centerline; see route tick report")
+    if not any("[Horizon track] missing=" in line and re.search(rf"\bperiod_ticks={period}\b", line)
+               for line in lines):
+        raise RuntimeError("Wrong player movement period")
+
+
+def check_rate(seconds, minimum):
+    if seconds <= 0 or not math.isfinite(seconds):
+        raise RuntimeError("Bad flight duration")
+    if 1008 / seconds < minimum:
+        raise SystemExit(f"Below {minimum:g} chunks/s target ({1008 / minimum:.3f} s)")
+
+
+def driver(template, game, track=False, audit=False):
     source = ROOT / "tests/terrain/flight"
     jdk = template / "runtime/bin"
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         subprocess.run([jdk / "javac", "-proc:none", "-cp", classpath(template),
-                        "-d", tmp, source / "Flight.java"], cwd=template, check=True)
+                        "-d", tmp, source / ("Track.java" if track else "Flight.java"),
+                        *([source / "PlacementAudit.java"] if audit else [])], cwd=template, check=True)
         subprocess.run([jdk / "jar", "cf", game / "mods/horizon-flight-test.jar",
                         "-C", tmp, "horizon", "-C", source, "META-INF"], check=True)
 
 
-def run(template, run_dir, mode, flight=False, reference=None, processors=6):
+def run(template, run_dir, mode, flight=False, reference=None, processors=6, track=False, heap_mib=6144, track_period=10):
     from pack_sandbox import sandbox
     from smoke import Server
     from managed_config import server_config
@@ -101,8 +148,10 @@ def run(template, run_dir, mode, flight=False, reference=None, processors=6):
         shutil.copy(reference / "libhorizon_terrain.so", game)
     else:
         shutil.copy(template / "libhorizon_terrain.so", game)
+    if track:
+        flight = True
     if flight:
-        driver(template, game)
+        driver(template, game, track, audit=mode == "on")
     (game / "libraries").mkdir()
     config = server_config("/jdk/bin/java").replace("[world]", '[world]\nseed = "420042"')
     (game / "server.toml").write_text(config.replace("[properties]", "[properties]\npause-when-empty-seconds = -1"))
@@ -110,11 +159,13 @@ def run(template, run_dir, mode, flight=False, reference=None, processors=6):
     pipeline = os.getenv("HORIZON_TERRAIN_PIPELINE", "on" if flight else "off")
     parallel = (mode == "on" and pipeline == "on"
                 and os.getenv("HORIZON_TERRAIN_PARALLEL", "on" if flight else "off") == "on")
+    track_option = f"-Dhorizon.trackPeriod={track_period} " if track else ""
     command = sandbox(game) + [
-        "--setenv", "HORIZON_TERRAIN", "on" if accelerated else mode, "--setenv", "HORIZON_PACK_HEAP_MIB", "6144",
+        "--setenv", "HORIZON_TERRAIN", "on" if accelerated else mode, "--setenv", "HORIZON_PACK_HEAP_MIB", str(heap_mib),
+        "--setenv", "HORIZON_TERRAIN_JVM", os.getenv("HORIZON_TERRAIN_JVM", "on" if flight else "off"),
         "--setenv", "HORIZON_TERRAIN_PARALLEL", "on" if parallel else "off",
         "--setenv", "HORIZON_TERRAIN_PIPELINE", pipeline,
-        "--setenv", "JAVA_TOOL_OPTIONS", f"-XX:ActiveProcessorCount={processors} -Duser.home=/tmp "
+        "--setenv", "JAVA_TOOL_OPTIONS", f"-XX:ActiveProcessorCount={processors} -Duser.home=/tmp {track_option}"
         "-XX:StartFlightRecording=settings=profile,filename=/game/chunks.jfr,dumponexit=true", "./start.sh"]
     server = Server(command, game, mode)
     try:
@@ -127,8 +178,10 @@ def run(template, run_dir, mode, flight=False, reference=None, processors=6):
                 server.console("chunky " + setting)
             server.wait_for("Task started in minecraft:overworld", timeout=120)
             server.wait_for("Task finished for minecraft:overworld", timeout=480)
+        flush_start = time.monotonic()
         server.console("save-all flush")
         server.wait_for("Saved the game", timeout=180)
+        print(f"{mode}: forced save completed in {time.monotonic() - flush_start:.3f} s", flush=True)
     finally:
         server.stop(timeout=180)
     if server.process.returncode != 0:
@@ -147,7 +200,16 @@ def run(template, run_dir, mode, flight=False, reference=None, processors=6):
             if not match or (int(match[1]) > 0) != expected:
                 raise RuntimeError(f"{mode}: unexpected {metric} count; see {server.log_path}")
         if mode != "reference":
-            check_kernels(report, mode, parallel)
+            check_kernels(report, mode, parallel, flight)
+    if flight and mode == "on":
+        if not any("[Horizon flight] placement parity passed" in line for line in server.lines):
+            raise RuntimeError("Placement traversal was not verified")
+        if not any("[Horizon flight] 32768 blended noise samples matched Java" in line for line in server.lines):
+            raise RuntimeError("Blended noise was not verified")
+        check_ticks(server.lines)
+    if track:
+        check_track(server.lines, report, track_period)
+        return
     count = 1008 if flight else 289
     seconds = flight_elapsed(server.lines) if flight else elapsed(game)
     if seconds <= 0:
@@ -156,21 +218,41 @@ def run(template, run_dir, mode, flight=False, reference=None, processors=6):
     return seconds
 
 
-def check_kernels(report, mode, parallel):
+def check_kernels(report, mode, parallel, flight=False):
     # These expectations are specific to the pinned Evolution 2 test pack.
     # A portable server should fall back for unknown graphs and mod versions.
     counts = {name: int(n) for name, n in re.findall(r"\b(\w+)=(\d+)", report)}
-    for name in ("normalChecks", "latticeHits", "latticeChecks", "cubicChecks"):
+    for name in ("normalChecks", "latticeHits", "latticeChecks", "cubicChecks", "depthChecks",
+                 "deferred", "liquidHits", "blendedChecks", "dispatchChecks", "cubeChecks", "planarChecks"):
         if not counts.get(name):
             raise RuntimeError(f"{mode}: missing {name} coverage")
-    for name in ("overlaps", "extraCarvers"):
+    for name in ("placementWalks", "biomeExclusions", "structureCells", "veinChecks", "volumeChecks", "stateChecks"):
+        if name not in counts or (counts[name] > 0) != (mode == "on"):
+            raise RuntimeError(f"{mode}: unexpected {name} count")
+    # The in-server audit contributes three table hits, 128 walks
+    # and 128 blended, 32 planar and 32 volume checks (once per 256 samples).
+    # Require the actual world generation hooks to run as well.
+    if flight and mode == "on":
+        if counts["planarChecks"] <= 32:
+            raise RuntimeError("No planar noise checks during world generation")
+        if counts["volumeChecks"] <= 32:
+            raise RuntimeError("No volume noise checks during world generation")
+        if counts["blendedChecks"] <= 128:
+            raise RuntimeError("No blended noise checks during world generation")
+        if counts["liquidHits"] <= 3:
+            raise RuntimeError("No liquid table hits during world generation")
+        if counts["placementWalks"] <= 128:
+            raise RuntimeError("No placement traversals during world generation")
+    for name in ("overlaps", "extraCarvers", "flushSchedules", "fastStreams"):
         if name not in counts or (counts[name] > 0) != parallel:
             raise RuntimeError(f"{mode}: unexpected {name} count")
+    if "sampled" not in counts or (counts["sampled"] > 0) != (mode == "on") or counts["sampled"] >= counts["deferred"]:
+        raise RuntimeError(f"{mode}: unexpected cave cube sampling count")
     if mode == "verify" and counts["latticeHits"] != counts["latticeChecks"]:
         raise RuntimeError("Not every edge-cache hit was checked")
 
 
-def check_requested(world, flight=False):
+def check_requested(world, flight=False, track=False):
     # world_compare.py only compares shared positions. Require every requested
     # chunk independently, so missing chunks cannot inflate the speedup.
     sys.path.insert(0, str(WORK / "upstream/tools"))
@@ -179,7 +261,9 @@ def check_requested(world, flight=False):
     finally:
         sys.path.pop(0)
     chunks = tools["read_chunks"](tools["region_folder"](world, "overworld"))
-    if flight:
+    if track:
+        xs, zs = range(625, 625 + 49), [625]
+    elif flight:
         # Warmup and all subsequent strips, including the trailing columns
         # that were unloaded before the final save.
         xs, zs = range(615, 615 + 21 + 48), range(615, 615 + 21)
@@ -216,19 +300,59 @@ def check_speedup(timings, minimum):
         raise SystemExit(f"Below {minimum:g}x target ({baseline / minimum:.3f} s)")
 
 
+def flight_series(template, folder, launches, processors, heap_mib, minimum):
+    # Each launch starts the supervisor and JVM again, in a new world.
+    # Do not use the median or a rounded rate to decide whether to pass.
+    times = []
+    for i in range(launches):
+        run_dir = folder / f"launch-{i + 1}"
+        run_dir.mkdir()
+        print(f"Fresh flight {i + 1}/{launches}: {run_dir}", flush=True)
+        times.append(run(template, run_dir, "on", flight=True, processors=processors, heap_mib=heap_mib))
+    baseline = None
+    for i in range(launches):
+        world = folder / f"launch-{i + 1}" / "on/world"
+        entities = check_requested(world, flight=True)
+        if not entities or baseline is not None and entities != baseline:
+            raise RuntimeError(f"{world}: missing or differing spawn pyramid block entities")
+        baseline = entities
+    slowest = max(times)
+    print(f"Slowest of {launches} launches: {1008 / slowest:.2f} requested chunks/s")
+    if minimum is not None:
+        check_rate(slowest, minimum)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("template", type=Path, help="fresh --native-terrain --private-java installation")
     workload = parser.add_mutually_exclusive_group()
     workload.add_argument("--flight", action="store_true",
                           help="time 48 moving, 21-chunk frontiers after a 21x21 warmup")
+    workload.add_argument("--flight-series", type=int, metavar="N",
+                          help="repeat the accelerated flight in N fresh JVMs and worlds, without stock comparisons")
     workload.add_argument("--worlds", action="store_true", help="also run stock, verification and acceleration")
+    workload.add_argument("--track", action="store_true",
+                          help="exercise real player ticket admission on the accelerated server")
+    parser.add_argument("--track-period", type=int, choices=range(1, 11),
+                        help="ticks per chunk in --track (default: 10 for 32 blocks/s; 8 for 40 blocks/s at 20 TPS)")
+    parser.add_argument("--min-cps", type=float, help="minimum fresh FULL chunks/s on every accelerated flight")
     parser.add_argument("--reference", type=Path, help="benchmark an earlier native installation on the same flight route")
     parser.add_argument("--processors", type=int, default=6,
                         help="Java-visible processors for every mode in this comparison (default: 6)")
+    parser.add_argument("--heap-mib", type=int, default=6144,
+                        help="maximum Java heap for every mode (default: 6144; installed server: 8192)")
     parser.add_argument("--min-speedup", type=float,
                         help="require this throughput ratio vs --reference if supplied, otherwise stock")
     args = parser.parse_args()
+    if args.track_period is not None and not args.track:
+        parser.error("--track-period requires --track")
+    if args.flight_series is not None and args.flight_series < 1:
+        parser.error("--flight-series requires a positive launch count")
+    if args.min_cps is not None and (not (args.flight or args.flight_series)
+                                     or not math.isfinite(args.min_cps) or args.min_cps <= 0):
+        parser.error("--min-cps requires --flight or --flight-series and a finite positive rate")
+    if args.heap_mib <= 0:
+        parser.error("--heap-mib must be positive")
     if args.processors <= 0:
         parser.error("--processors must be positive")
     if args.min_speedup is not None and (not (args.worlds or args.flight) or not args.min_speedup > 0):
@@ -244,19 +368,30 @@ def main():
         parser.error("Use a new, never-started test installation with --native-terrain")
     jdk = template / "runtime"
     parity(template, jdk)
-    if args.worlds or args.flight:
+    if args.worlds or args.flight or args.track or args.flight_series:
         os.environ["JAVA_HOME"] = str(jdk)
         folder = Path(tempfile.mkdtemp(dir=WORK, prefix="terrain-"))
         print(folder, flush=True)
+        print(f"Every run: {args.processors} processors visible to Java, {args.heap_mib} MiB heap cap", flush=True)
+        if args.flight_series:
+            flight_series(template, folder, args.flight_series, args.processors, args.heap_mib, args.min_cps)
+            return
+        if args.track:
+            run(template, folder, "on", processors=args.processors, track=True, heap_mib=args.heap_mib,
+                track_period=args.track_period or 10)
+            check_requested(folder / "on/world", track=True)
+            return
         modes = ["verify", "on", "off"]
         if args.reference:
             modes.insert(1, "reference")
-        print(f"Processors visible to Java in every run: {args.processors}", flush=True)
-        timings = {mode: run(template, folder, mode, args.flight, args.reference, args.processors) for mode in modes}
+        timings = {mode: run(template, folder, mode, args.flight, args.reference, args.processors,
+                             heap_mib=args.heap_mib) for mode in modes}
         check_worlds(folder, timings, args.flight)
         comparison = subprocess.run([sys.executable, WORK / "upstream/tools/world_compare.py",
                                      folder / "off/world", folder / "on/world", "--noise", folder / "verify/world"])
         check_speedup(timings, args.min_speedup)
+        if args.min_cps is not None:
+            check_rate(timings["on"], args.min_cps)
         comparison.check_returncode()
 
 

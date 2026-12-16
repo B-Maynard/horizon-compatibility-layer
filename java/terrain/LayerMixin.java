@@ -58,8 +58,9 @@ abstract class LayerMixin {
                     // transition, regardless of whether it is water or stone.
                     if (state == previous) continue;
                     previous = state;
-                    boolean below = isEmpty(state);
-                    if (empty && !below && !state.is(Blocks.BEDROCK) && layer-- == 0) return i + 1;
+                    var block = state.getBlock();
+                    boolean below = state.isAir() || block == Blocks.WATER || block == Blocks.LAVA;
+                    if (empty && !below && block != Blocks.BEDROCK && layer-- == 0) return i + 1;
                     empty = below;
                 }
             }

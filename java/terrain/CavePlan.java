@@ -12,6 +12,7 @@ public final class CavePlan extends BoundDensity {
     }
     private final Corners[] sources = new Corners[5];
     private final double[] input = new double[51], scratch;
+    private final Terrain.Buffers buffers;
     private int calls;
 
     private void bind(int slot, DensityFunction node) throws Unsupported {
@@ -71,6 +72,7 @@ public final class CavePlan extends BoundDensity {
         input[45] = b.maxValue();
         input[46] = right.minValue();
         scratch = new double[n];
+        buffers = new Terrain.Buffers(input, scratch);
     }
 
     @Override
@@ -81,7 +83,7 @@ public final class CavePlan extends BoundDensity {
         }
         long start = Terrain.VERIFY ? System.nanoTime() : 0;
         for (int i = 0; i < sources.length; i++) sources[i].horizon$copy(input, 8 * i);
-        int last = Terrain.fill(input, scratch);
+        int last = buffers.fill();
         if (last < 0 || last > out.length) {
             root.fillArray(out, context);
             return;

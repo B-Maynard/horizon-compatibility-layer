@@ -8,14 +8,27 @@ import net.minecraft.world.level.levelgen.synth.*;
 /** Snapshot only the two vanilla Perlin banks, never an arbitrary density function. */
 final class NormalPlan {
     static final LongAdder checks = new LongAdder();
+    static final LongAdder volumeChecks = new LongAdder();
+    private final boolean volume;
     private final MemorySegment levels;
     private final double factor;
     private int calls;
 
     private NormalPlan(double[] data, double factor) {
+        volume = false;
         levels = MemorySegment.ofArray(data);
         this.factor = factor;
     }
+
+    // Only the immutable octave data is shared. Each bound node has
+    // its own verification cursor even if a task changes workers.
+    private NormalPlan(NormalPlan other) {
+        volume = true;
+        levels = other.levels;
+        factor = other.factor;
+    }
+
+    NormalPlan fork() { return new NormalPlan(this); }
 
     private static Object field(Object node, String name) throws ReflectiveOperationException {
         var field = node.getClass().getDeclaredField(name);
@@ -58,18 +71,24 @@ final class NormalPlan {
         for (int i = 0; i < octaves.length; i++, frequency *= 2., weight /= 2.) {
             var level = octaves[i];
             if (level == null) continue;
-            byte[] table = (byte[])field(level, "p");
-            if (table.length != 256 || !(frequency > 0 && frequency <= 65536.)
+            if (!(frequency > 0 && frequency <= 65536.)
                     || !Double.isFinite(weight) || !Double.isFinite(amplitudes.getDouble(i))) return false;
             data[at++] = frequency;
             data[at++] = amplitudes.getDouble(i);
             data[at++] = weight;
-            data[at++] = level.xo;
-            data[at++] = level.yo;
-            data[at++] = level.zo;
-            MemorySegment.copy(MemorySegment.ofArray(table), 0, MemorySegment.ofArray(data), at * 8L, 256);
-            at += 32;
+            if (!packOctave(level, data, at)) return false;
+            at += 35;
         }
+        return true;
+    }
+
+    static boolean packOctave(ImprovedNoise level, double[] data, int at) throws ReflectiveOperationException {
+        byte[] table = (byte[])field(level, "p");
+        if (table.length != 256) return false;
+        data[at++] = level.xo;
+        data[at++] = level.yo;
+        data[at++] = level.zo;
+        MemorySegment.copy(MemorySegment.ofArray(table), 0, MemorySegment.ofArray(data), at * 8L, 256);
         return true;
     }
 
@@ -80,6 +99,7 @@ final class NormalPlan {
         if (!Terrain.VERIFY && (calls++ & 255) != 0 && Double.isFinite(result)) return result;
         double value = noise.getValue(x, y, z);
         checks.increment();
+        if (volume) volumeChecks.increment();
         if (Double.doubleToRawLongBits(result) != Double.doubleToRawLongBits(value))
             Terrain.disable("normal noise mismatch");
         return value;

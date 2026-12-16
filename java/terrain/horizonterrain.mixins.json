@@ -5,8 +5,9 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "CellMixin", "CornersMixin", "MarkerMixin", "DensityMixin", "NoiseMixin", "RouterMixin",
-    "PaletteFactory", "TemplateMixin", "UniformMixin", "SectionMixin",
-    "StepMixin", "RegionMixin", "SpreadMixin", "VeinMixin", "LayerMixin",
-    "CarverBiomeMixin", "CaveCacheMixin", "CubicMixin"
+    "HolderMixin", "PaletteFactory", "TemplateMixin", "UniformMixin", "SaveMixin", "FlushMixin", "SectionMixin", "SurfaceMixin", "DepthMixin", "StoneDepthMixin", "HeightMixin",
+    "ScanMixin", "GroupMixin", "LeafMixin", "PlacementMixin", "FilterMixin", "CountMixin", "OffsetMixin", "RangeMixin", "MapHeightMixin",
+    "TicketMixin", "StepMixin", "RegionMixin", "FaceMixin", "SpreadMixin", "VeinMixin", "LayerMixin",
+    "CarverBiomeMixin", "LiquidMixin", "CaveCacheMixin", "CubicMixin", "CubeMixin", "CaveLayerMixin", "ThresholdMixin"
   ]
 }

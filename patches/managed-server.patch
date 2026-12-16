@@ -52,7 +52,7 @@
              "INFO",
 --- a/crates/horizon-server-launch/src/lib.rs
 +++ b/crates/horizon-server-launch/src/lib.rs
-@@ -190,17 +190,31 @@
+@@ -190,17 +190,45 @@
      // control endpoint in `srv/srv/.horizon`, which doesn't exist.
      let dir = std::path::absolute(dir)?;
      let resources = std::path::absolute(resources)?;
@@ -68,6 +68,20 @@
 +        let heap: u32 = heap.parse().map_err(|_| {
 +            io::Error::new(io::ErrorKind::InvalidInput, "Invalid HORIZON_PACK_HEAP_MIB")
 +        })?;
++        // The opt-in terrain profile needs room for the long-lived mod registries.
++        // Let small heaps and alternative JVMs use their own collector ergonomics.
++        if heap >= 6144 && std::env::var("HORIZON_TERRAIN_JVM").as_deref() == Ok("on") {
++            command.arg("-Xms6144m").args([
++                "-XX:+UseCompactObjectHeaders",
++                "-XX:-G1UseAdaptiveIHOP",
++                "-XX:InitiatingHeapOccupancyPercent=60",
++            ]);
++            // Give tiered compilation room to finish during pack startup.
++            // Avoid overcommitting smaller hosts or limiting larger ones.
++            if std::thread::available_parallelism().is_ok_and(|n| (8..=16).contains(&n.get())) {
++                command.arg("-XX:CICompilerCount=6");
++            }
++        }
 +        command.arg("-Dterminal.jline=false").arg(format!("-Xmx{heap}m"))
 +            .arg(format!("@{args}")).arg("--nogui");
 +    } else {

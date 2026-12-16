@@ -31,8 +31,17 @@ public abstract class BoundDensity implements DensityFunction {
     @Override public double maxValue() { return root.maxValue(); }
     @Override public KeyDispatchDataCodec<? extends DensityFunction> codec() { return root.codec(); }
 
+    // Only these shapes can introduce a stateful binding in wrapNew.
+    public static boolean candidate(Binary node) {
+        return node.argument1() instanceof TailPlan || type(node.argument1(), "Mapped") || node.argument2() instanceof ColumnPlan
+                || type(node.argument1(), "YClampedGradient");
+    }
+
     public static DensityFunction match(Binary node, Cell owner, int n) {
         try {
+            if (node.argument1() instanceof TailPlan tail && tail.owner == owner
+                    && node.argument2().getClass() == net.minecraft.world.level.levelgen.Beardifier.class)
+                return new StructurePlan(node, owner, n);
             if (type(node.argument1(), "Mapped")) return new CavePlan(node, owner, n);
             if (node.argument2() instanceof ColumnPlan && node.argument1() instanceof Binary)
                 return new TailPlan(node, owner, n);
@@ -67,7 +76,9 @@ public abstract class BoundDensity implements DensityFunction {
     }
 
     static boolean type(DensityFunction node, String kind) {
-        return node.getClass().getName().equals(PREFIX + "DensityFunctions$" + kind);
+        String name = node.getClass().getName();
+        final String prefix = PREFIX + "DensityFunctions$";
+        return name.length() == prefix.length() + kind.length() && name.startsWith(prefix) && name.endsWith(kind);
     }
 
     static void expect(DensityFunction node, String kind, String op)

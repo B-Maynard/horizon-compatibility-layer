@@ -1,4 +1,5 @@
 import hashlib
+import os
 import shutil
 import tarfile
 from pathlib import Path
@@ -132,6 +133,7 @@ class FastLauncherTests(unittest.TestCase):
         batch = (ROOT / "start-fast.bat").read_text()
         for name in ("mods\\horizon-terrain.jar", "horizon_terrain.dll"):
             self.assertIn(f'if not exist "{name}" goto missing', batch)
+        self.assertIn('if not defined HORIZON_TERRAIN_JVM set "HORIZON_TERRAIN_JVM=on"', batch)
         for name in ("HORIZON_TERRAIN", "HORIZON_TERRAIN_PIPELINE", "HORIZON_TERRAIN_PARALLEL"):
             self.assertLess(batch.index(f'set "{name}=on"'), batch.index("call .\\start.bat"))
 
@@ -144,12 +146,17 @@ class FastLauncherTests(unittest.TestCase):
             (game / "mods").mkdir()
             (game / "mods/horizon-terrain.jar").touch()
             start = game / "start.sh"
-            start.write_text('#!/bin/sh\necho "launcher=$HORIZON_TERRAIN/$HORIZON_TERRAIN_PIPELINE/$HORIZON_TERRAIN_PARALLEL"\n')
+            start.write_text('#!/bin/sh\necho "launcher=$HORIZON_TERRAIN/$HORIZON_TERRAIN_PIPELINE/$HORIZON_TERRAIN_PARALLEL/$HORIZON_TERRAIN_JVM"\n')
             start.chmod(0o700)
             missing = subprocess.run([fast], text=True, capture_output=True)
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("--native-terrain", missing.stderr)
             self.assertNotIn("launcher=", missing.stdout)
             (game / "libhorizon_terrain.so").touch()
-            result = subprocess.run([fast], text=True, capture_output=True, check=True)
-            self.assertIn("launcher=on/on/on", result.stdout)
+            env = os.environ.copy()
+            env.pop("HORIZON_TERRAIN_JVM", None)
+            result = subprocess.run([fast], text=True, capture_output=True, check=True, env=env)
+            self.assertIn("launcher=on/on/on/on", result.stdout)
+            result = subprocess.run([fast], text=True, capture_output=True, check=True,
+                                    env=dict(env, HORIZON_TERRAIN_JVM="off"))
+            self.assertIn("launcher=on/on/on/off", result.stdout)

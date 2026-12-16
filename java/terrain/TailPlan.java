@@ -11,6 +11,7 @@ final class TailPlan extends BoundDensity {
     private final ColumnPlan coordinate, cap;
     private final CavePlan.Corners residual;
     private final double[] inputs = new double[64], scratch;
+    private final Terrain.Buffers buffers;
     private int calls, lastX, lastZ;
     private boolean cached;
 
@@ -61,6 +62,7 @@ final class TailPlan extends BoundDensity {
         inputs[14] = high.value();
         inputs[15] = cap.minValue();
         scratch = new double[n];
+        buffers = new Terrain.Buffers(inputs, scratch);
     }
 
     private void prepare(ContextProvider ctx) {
@@ -90,7 +92,7 @@ final class TailPlan extends BoundDensity {
         }
         prepare(ctx);
         cave.fillArray(scratch, ctx);
-        if (!Terrain.enabled || Terrain.applySurface(inputs, scratch) != 0) {
+        if (!Terrain.enabled || buffers.applySurface() != 0) {
             root.fillArray(out, ctx);
             return;
         }

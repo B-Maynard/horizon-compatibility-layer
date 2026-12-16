@@ -40,7 +40,9 @@ final class ColumnPlan extends BoundDensity {
 
     @Override
     public double compute(FunctionContext ctx) {
-        if (!Terrain.enabled || ctx != owner || !owner.horizon$filling()) return root.compute(ctx);
+        // The separable leaves are pure during lattice sampling too. Still
+        // use the original fillArray so all cursor increments are preserved.
+        if (!Terrain.enabled || ctx != owner) return root.compute(ctx);
         int x = ctx.blockX(), z = ctx.blockZ();
         int i = (x & 3) * 4 + (z & 3);
         long key = ((long)x << 32) | (z & 0xffffffffL);

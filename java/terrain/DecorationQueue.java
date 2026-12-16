@@ -48,7 +48,7 @@ final class DecorationQueue {
     }
 
     private void drain() {
-        while (!pending.isEmpty() && running.size() < limit) {
+        while (!pending.isEmpty() && running.size() <= limit) {
             Job next = next();
             if (next == null) return;
             pending.remove(next);
@@ -75,7 +75,12 @@ final class DecorationQueue {
         // chain reservations along a whole row of unstarted feature jobs.
         // Keep order at light handoffs, which finalize the center chunk.
         Job oldest = pending.getFirst();
+        // Light setup only initializes the center and hands it off to the
+        // engine. Keep one slot available even with all decoration workers
+        // busy, but never bypass an earlier overlapping writer.
+        boolean lightOnly = running.size() == limit;
         outer: for (var job : pending) {
+            if (lightOnly && job.radius != 0) continue;
             for (var busy : running)
                 if (busy.conflicts(job)) continue outer;
             for (var earlier : pending) {

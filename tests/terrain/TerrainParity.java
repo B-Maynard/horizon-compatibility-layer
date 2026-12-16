@@ -1,6 +1,8 @@
 package horizon.terrain;
 
 import java.util.*;
+import java.io.*;
+import java.util.zip.InflaterInputStream;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.core.BlockPos;
@@ -16,8 +18,8 @@ public final class TerrainParity {
         return Mth.lerp3(x, y, z, c[i], c[i+1], c[i+2], c[i+3], c[i+4], c[i+5], c[i+6], c[i+7]);
     }
 
-    private static void check(double[] c, double[] result) {
-        int cursor = Terrain.fill(c, result);
+    private static void check(double[] c, double[] result, Terrain.Buffers buffers) {
+        int cursor = buffers.fill();
         int last = result.length;
         for (int i = 0; i < result.length; i++) {
             double x = (i / 4 % 4) / 4., z = (i % 4) / 4.;
@@ -44,6 +46,7 @@ public final class TerrainParity {
         for (int count : new int[]{64, 128}) {
             var args = new double[64];
             var out = new double[count];
+            var buffers = new Terrain.Buffers(args, out);
             for (int trial = 0; trial < 256; trial++) {
                 for (int i = 0; i < args.length; i++) args[i] = random.nextDouble(-4, 4);
                 args[11] = -1;
@@ -58,11 +61,11 @@ public final class TerrainParity {
                     double d = out[i] + (Math.min(args[8], layer) + Math.min(args[10], spline) * args[9]);
                     expected[i] = d < args[15] ? d : Math.min(d, args[40+j] + args[48+k]);
                 }
-                if (Terrain.applySurface(args, out) != 0 || !Arrays.equals(expected, out))
+                if (buffers.applySurface() != 0 || !Arrays.equals(expected, out))
                     throw new AssertionError("tail mismatch");
                 Arrays.fill(args, 16, 40, 0.);
                 args[16] = Math.nextUp(1.); // rounds to a spline boundary in float
-                if (Terrain.applySurface(args, out) != -1) throw new AssertionError("accepted spline interior");
+                if (buffers.applySurface() != -1) throw new AssertionError("accepted spline interior");
             }
         }
     }
@@ -105,6 +108,24 @@ public final class TerrainParity {
         if (NormalPlan.checks.sum() == 0) throw new AssertionError("No noise comparisons");
     }
 
+    // Region streams must still be readable by the ordinary zlib reader.
+    private static void deflate() throws IOException {
+        var rng = new Random(420042);
+        for (int size : new int[] {0, 1, 512, 8192, 131071}) {
+            byte[] raw = new byte[size];
+            rng.nextBytes(raw);
+            var bytes = new ByteArrayOutputStream();
+            try (var stream = new FastDeflate(bytes)) {
+                stream.write(raw, 0, size / 2);
+                stream.flush();
+                stream.write(raw, size / 2, size - size / 2);
+            }
+            try (var in = new InflaterInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                if (!Arrays.equals(raw, in.readAllBytes())) throw new AssertionError("region stream mismatch");
+            }
+        }
+    }
+
     private static void memo() {
         var first = NormalNoise.create(RandomSource.create(42), -3, 1, 2, 3);
         var second = NormalNoise.create(RandomSource.create(43), -3, 1, 2, 3);
@@ -122,6 +143,9 @@ public final class TerrainParity {
         var first = new SliceMemo();
         var second = new SliceMemo();
         var column = new SliceMemo.Column(-16, 48, new double[]{1., -0.}, 127, 320, 0, 48);
+        if (!first.shouldCheck() || !second.shouldCheck()) throw new AssertionError("missing initial check");
+        for (int i = 1; i <= 64; i++)
+            if (first.shouldCheck() != (i % 32 == 0)) throw new AssertionError("lattice sampling interval");
         first.put(column);
         if (second.get(-16, 48) != null || first.get(-16, 48) != column
                 || first.get(0, 48) != null || first.get(-16, -48) != null)
@@ -133,6 +157,25 @@ public final class TerrainParity {
             if (cached != null && cached.samples()[0] != x) throw new AssertionError("colliding lattice slots");
         }
         if (first.matches(List.of(new Object()), 0, 8, 49)) throw new AssertionError("accepted unknown sampler");
+    }
+
+    private static void arrivals() {
+        var pacer = new ArrivalPacer();
+        var order = new StringBuilder();
+        Runnable unexpected = () -> { throw new AssertionError("unexpected deferral"); };
+        if (pacer.hold(unexpected)) throw new AssertionError("paced outside arrival");
+        pacer.start(2);
+        for (char c : "abcd".toCharArray())
+            if (!pacer.hold(() -> order.append(c))) throw new AssertionError("missed slot");
+        if (pacer.hold(unexpected) || !order.isEmpty()) throw new AssertionError("batch limit");
+        pacer.advance();
+        if (!order.toString().equals("abcd")) throw new AssertionError("lost release");
+        if (!pacer.hold(() -> order.append('e'))) throw new AssertionError("stopped early");
+        pacer.flush();
+        if (!order.toString().equals("abcde")) throw new AssertionError("late cancellation");
+        pacer.advance();
+        if (pacer.hold(unexpected) || !order.toString().equals("abcde"))
+            throw new AssertionError("paced past expiration or released twice");
     }
 
     private static void decoration() {
@@ -168,6 +211,19 @@ public final class TerrainParity {
         if (ready.size() != 2) throw new AssertionError("independent structures serialized");
         while (!ready.isEmpty()) ready.remove().run();
 
+        var saturated = new DecorationQueue(ready::add, 1);
+        var sequence = new StringBuilder();
+        saturated.schedule(0, 0, 1, none, () -> sequence.append("a"));
+        saturated.schedule(8, 0, 1, none, () -> sequence.append("b"));
+        saturated.schedule(8, 0, 0, none, () -> sequence.append("c"));
+        saturated.schedule(16, 0, 0, none, () -> sequence.append("d"));
+        if (ready.size() != 2) throw new AssertionError("missing reserved light slot");
+        ready.removeLast().run();
+        if (!sequence.toString().equals("d") || ready.size() != 1)
+            throw new AssertionError("bypassed an earlier writer");
+        while (!ready.isEmpty()) ready.remove().run();
+        if (!sequence.toString().equals("dabc")) throw new AssertionError(sequence);
+
         var closing = new DecorationQueue(task -> {
             throw new java.util.concurrent.RejectedExecutionException();
         }, 1);
@@ -175,7 +231,7 @@ public final class TerrainParity {
         if (!order.toString().endsWith("gh")) throw new AssertionError("lost task");
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         if (args.length == 1 && args[0].equals("disabled")) {
             if (Terrain.enabled) throw new AssertionError("Unexpectedly enabled native terrain");
             return;
@@ -185,8 +241,10 @@ public final class TerrainParity {
         if (args.length == 1 && args[0].equals("plans")) {
             lattice();
             decoration();
+            arrivals();
             templates();
             memo();
+            deflate();
             if (!Terrain.enabled) throw new AssertionError("verification failed");
             System.out.println("Decoration scheduling, structure bounds and sampler isolation passed");
             return;
@@ -196,6 +254,7 @@ public final class TerrainParity {
         double[] c = new double[51];
         for (int n : new int[] {64, 128}) {
             double[] out = new double[n];
+            var buffers = new Terrain.Buffers(c, out);
             for (int trial = 0; trial < 2048; trial++) {
                 for (int i = 0; i < c.length; i++) c[i] = rand.nextDouble() * 4 - 2;
                 c[41] = -1;
@@ -203,15 +262,20 @@ public final class TerrainParity {
                 c[47] = trial % 2;
                 if (trial % 7 == 0) Arrays.fill(c, 8, 16, trial % 3 == 0 ? -1. : 0.);
                 if (trial % 13 == 0) Arrays.fill(c, 0, 40, -0.);
-                check(c, out);
+                check(c, out, buffers);
             }
         }
-        if (Terrain.fill(c, new double[63]) != -1 || Terrain.fill(new double[50], new double[64]) != -1)
+        try {
+            new Terrain.Buffers(c, c);
+            throw new AssertionError("Accepted overlapping cell arrays");
+        } catch (IllegalArgumentException expected) {}
+        if (new Terrain.Buffers(c, new double[63]).fill() != -1
+                || new Terrain.Buffers(new double[50], new double[64]).fill() != -1)
             throw new AssertionError("Accepted an incompatible ABI");
         c[2] = Double.NaN;
-        if (Terrain.fill(c, new double[128]) != -1) throw new AssertionError("Nonfinite corner");
+        if (new Terrain.Buffers(c, new double[128]).fill() != -1) throw new AssertionError("Nonfinite corner");
         c[2] = Double.MAX_VALUE;
-        if (Terrain.fill(c, new double[64]) != -1) throw new AssertionError("Extreme corner");
+        if (new Terrain.Buffers(c, new double[64]).fill() != -1) throw new AssertionError("Extreme corner");
         System.out.println("393216 density values and 4096 cursor checks passed");
     }
 }

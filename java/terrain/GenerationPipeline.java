@@ -28,9 +28,10 @@ public final class GenerationPipeline {
     private static final Executor WRITERS = PARALLEL ? writers() : null;
 
     private static Executor writers() {
-        // The gate submits at most WIDTH jobs and each carver lane one.
+        // The gate submits at most WIDTH decorations, one additional
+        // light handoff and one job for each of the two carver lanes.
         // Release dormant workers when players stop exploring.
-        var pool = new ThreadPoolExecutor(WIDTH + 2, WIDTH + 2, 30, TimeUnit.SECONDS,
+        var pool = new ThreadPoolExecutor(WIDTH + 3, WIDTH + 3, 30, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(), Thread.ofPlatform().daemon().name("Worker-Horizon-", 1).factory());
         pool.allowCoreThreadTimeOut(true);
         return pool;
@@ -46,6 +47,11 @@ public final class GenerationPipeline {
     private static final DecorationQueue DECORATION = PARALLEL ? new DecorationQueue(WRITERS, WIDTH) : null;
     private static final ConsecutiveExecutor EXTRA_CARVERS = PARALLEL
             ? new ConsecutiveExecutor(WRITERS, "horizon-carvers-extra") : null;
+    // Only the synchronous write phase may take shortcuts on ordinary
+    // (locked) writes. Never let the flag escape into a completion callback.
+    private static final ScopedValue<Boolean> WRITING = ScopedValue.newInstance();
+    public static boolean writing() { return WRITING.isBound(); }
+
     private static final long[] NONE = {};
     private static long[] starts(ChunkAccess chunk) {
         if (!chunk.hasAnyStructureReferences()) return NONE;
@@ -94,7 +100,10 @@ public final class GenerationPipeline {
             long[] structures = radius == 1 ? starts(chunk) : NONE;
             executor = action -> DECORATION.schedule(pos.x(), pos.z(), radius, structures, action);
         }
-        return CompletableFuture.supplyAsync(() -> task.doWork(context, step, cache, chunk), executor)
-                .thenCompose(future -> future);
+        boolean writing = status == ChunkStatus.FEATURES || status == ChunkStatus.SURFACE;
+        return CompletableFuture.supplyAsync(() -> {
+            if (writing) return ScopedValue.where(WRITING, true).call(() -> task.doWork(context, step, cache, chunk));
+            return task.doWork(context, step, cache, chunk);
+        }, executor).thenCompose(future -> future);
     }
 }
