@@ -206,3 +206,20 @@ class TerrainBenchmarkTests(unittest.TestCase):
             chunks[673, 625]["Status"] = "minecraft:light"
             with self.assertRaisesRegex(RuntimeError, "3 requested chunks not full"):
                 bench["check_requested"]("world", track=True)
+
+    def test_diagonal_track_checks_both_axes(self):
+        report = "arrivals=1 flightHints=79 paced=100"
+        line = "[Horizon track] missing=0 period_ticks=6 diagonal=true missing_3x3=0"
+        bench["check_track"]([line], report, 6, diagonal=True)
+        with self.assertRaisesRegex(RuntimeError, "3x3"):
+            bench["check_track"]([line.replace("3x3=0", "3x3=1")], report, 6, diagonal=True)
+        with self.assertRaisesRegex(RuntimeError, "diagonal"):
+            bench["check_track"]([line.replace("true", "false")], report, 6, diagonal=True)
+        chunks = {(625 + 3*i + x, 625 + 2*i + z): {"Status": "minecraft:full"}
+                  for i in range(16) for x, z in [(0, 0), (1, 0), (1, 1), (2, 1), (2, 2)]}
+        tools = {"region_folder": lambda world, dimension: world, "read_chunks": lambda folder: chunks}
+        with patch.object(runpy, "run_path", return_value=tools), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(RuntimeError, "1 requested chunks not full"):
+                bench["check_requested"]("world", track=True, diagonal=True)
+            chunks[673, 657] = {"Status": "minecraft:full"}
+            bench["check_requested"]("world", track=True, diagonal=True)

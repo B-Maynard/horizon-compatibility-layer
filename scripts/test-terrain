@@ -96,18 +96,21 @@ def check_ticks(lines):
         raise RuntimeError(f"{len(warnings)} overload warnings during route: {warnings[0]}")
 
 
-def check_track(lines, report, period=10):
-    # The first transition follows a variable warmup. All 47 remaining
+def check_track(lines, report, period=10, diagonal=False):
+    # The first transition follows a variable warmup. All remaining
     # transitions are adjacent and at most ten ticks apart, so each should issue a hint.
     hints = re.search(r"\bflightHints=(\d+)", report)
-    if (not hints or int(hints[1]) < 47 or not re.search(r"\barrivals=1\b", report)
+    if (not hints or int(hints[1]) < (79 if diagonal else 47) or not re.search(r"\barrivals=1\b", report)
             or not re.search(r"\bpaced=[1-9]\d*", report)):
         raise RuntimeError("Arrival pacing or flight hints missing on the player route")
-    result = re.search(r"\[Horizon track\] missing=(\d+)", "\n".join(lines))
-    if not result or int(result[1]):
+    result = next((line for line in lines if "[Horizon track] missing=" in line), "")
+    if not re.search(r"\bmissing=0\b", result):
         raise RuntimeError("Player outran the centerline; see route tick report")
-    if not any("[Horizon track] missing=" in line and re.search(rf"\bperiod_ticks={period}\b", line)
-               for line in lines):
+    if diagonal and "diagonal=true" not in result:
+        raise RuntimeError("Missing diagonal route")
+    if diagonal and not re.search(r"\bmissing_3x3=0\b", result):
+        raise RuntimeError("Incomplete 3x3 coverage on diagonal route")
+    if not re.search(rf"\bperiod_ticks={period}\b", result):
         raise RuntimeError("Wrong player movement period")
 
 
@@ -129,7 +132,8 @@ def driver(template, game, track=False, audit=False):
                         "-C", tmp, "horizon", "-C", source, "META-INF"], check=True)
 
 
-def run(template, run_dir, mode, flight=False, reference=None, processors=6, track=False, heap_mib=6144, track_period=10):
+def run(template, run_dir, mode, flight=False, reference=None, processors=6, track=False,
+        heap_mib=6144, track_period=10, diagonal=False):
     from pack_sandbox import sandbox
     from smoke import Server
     from managed_config import server_config
@@ -160,6 +164,8 @@ def run(template, run_dir, mode, flight=False, reference=None, processors=6, tra
     parallel = (mode == "on" and pipeline == "on"
                 and os.getenv("HORIZON_TERRAIN_PARALLEL", "on" if flight else "off") == "on")
     track_option = f"-Dhorizon.trackPeriod={track_period} " if track else ""
+    if diagonal:
+        track_option += "-Dhorizon.trackDiagonal=true "
     command = sandbox(game) + [
         "--setenv", "HORIZON_TERRAIN", "on" if accelerated else mode, "--setenv", "HORIZON_PACK_HEAP_MIB", str(heap_mib),
         "--setenv", "HORIZON_TERRAIN_JVM", os.getenv("HORIZON_TERRAIN_JVM", "on" if flight else "off"),
@@ -208,7 +214,7 @@ def run(template, run_dir, mode, flight=False, reference=None, processors=6, tra
             raise RuntimeError("Blended noise was not verified")
         check_ticks(server.lines)
     if track:
-        check_track(server.lines, report, track_period)
+        check_track(server.lines, report, track_period, diagonal)
         return
     count = 1008 if flight else 289
     seconds = flight_elapsed(server.lines) if flight else elapsed(game)
@@ -252,7 +258,7 @@ def check_kernels(report, mode, parallel, flight=False):
         raise RuntimeError("Not every edge-cache hit was checked")
 
 
-def check_requested(world, flight=False, track=False):
+def check_requested(world, flight=False, track=False, diagonal=False):
     # world_compare.py only compares shared positions. Require every requested
     # chunk independently, so missing chunks cannot inflate the speedup.
     sys.path.insert(0, str(WORK / "upstream/tools"))
@@ -262,18 +268,27 @@ def check_requested(world, flight=False, track=False):
         sys.path.pop(0)
     chunks = tools["read_chunks"](tools["region_folder"](world, "overworld"))
     if track:
-        xs, zs = range(625, 625 + 49), [625]
+        x = z = 625
+        positions = [(x, z)]
+        for step in range(80 if diagonal else 48):
+            if diagonal and step % 5 in (1, 3):
+                z += 1
+            else:
+                x += 1
+            positions.append((x, z))
     elif flight:
         # Warmup and all subsequent strips, including the trailing columns
         # that were unloaded before the final save.
         xs, zs = range(615, 615 + 21 + 48), range(615, 615 + 21)
     else:
         xs = zs = range((10000 - 128) // 16, (10000 + 128) // 16 + 1)
-    missing = [(x, z) for x in xs for z in zs
+    if not track:
+        positions = [(x, z) for x in xs for z in zs]
+    missing = [(x, z) for x, z in positions
                if chunks.get((x, z), {}).get("Status") != "minecraft:full"]
     if missing:
         raise RuntimeError(f"{world}: {len(missing)} requested chunks not full: {missing[:4]}")
-    print(f"{world}: {len(xs) * len(zs)} requested chunks saved as full", flush=True)
+    print(f"{world}: {len(positions)} requested chunks saved as full", flush=True)
     # This benchmark's pack places a large template at spawn. Verify the
     # positions and types of block entities across its chunk boundaries too.
     return {(b["x"], b["y"], b["z"], b["id"])
@@ -333,6 +348,7 @@ def main():
     workload.add_argument("--worlds", action="store_true", help="also run stock, verification and acceleration")
     workload.add_argument("--track", action="store_true",
                           help="exercise real player ticket admission on the accelerated server")
+    parser.add_argument("--track-diagonal", action="store_true", help="use an oblique 3:2 player route")
     parser.add_argument("--track-period", type=int, choices=range(1, 11),
                         help="ticks per chunk in --track (default: 10 for 32 blocks/s; 8 for 40 blocks/s at 20 TPS)")
     parser.add_argument("--min-cps", type=float, help="minimum fresh FULL chunks/s on every accelerated flight")
@@ -344,6 +360,8 @@ def main():
     parser.add_argument("--min-speedup", type=float,
                         help="require this throughput ratio vs --reference if supplied, otherwise stock")
     args = parser.parse_args()
+    if args.track_diagonal and not args.track:
+        parser.error("--track-diagonal requires --track")
     if args.track_period is not None and not args.track:
         parser.error("--track-period requires --track")
     if args.flight_series is not None and args.flight_series < 1:
@@ -378,8 +396,8 @@ def main():
             return
         if args.track:
             run(template, folder, "on", processors=args.processors, track=True, heap_mib=args.heap_mib,
-                track_period=args.track_period or 10)
-            check_requested(folder / "on/world", track=True)
+                track_period=args.track_period or 10, diagonal=args.track_diagonal)
+            check_requested(folder / "on/world", track=True, diagonal=args.track_diagonal)
             return
         modes = ["verify", "on", "off"]
         if args.reference:

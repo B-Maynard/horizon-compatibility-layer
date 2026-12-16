@@ -159,6 +159,25 @@ public final class TerrainParity {
         if (first.matches(List.of(new Object()), 0, 8, 49)) throw new AssertionError("accepted unknown sampler");
     }
 
+    private static void headings() {
+        var heading = new FlightPath.Heading();
+        if (heading.update(0, 0, 0, 10) || heading.update(0, 0, 1, 10))
+            throw new AssertionError("hint without horizontal movement");
+        for (int i = 1; i <= 12; i++) {
+            int x = -(i + 1) / 2, z = i / 2;
+            if (!heading.update(x, z, i * 6, 10)) throw new AssertionError("missed crossing");
+            if (i >= 4 && (heading.aheadX >= x - 2 || heading.aheadZ <= z + 2))
+                throw new AssertionError("alternating boundaries lost diagonal heading");
+        }
+        if (!heading.update(-5, 6, 78, 10) || heading.aheadX != 2 || heading.aheadZ != 6)
+            throw new AssertionError("stale heading on reversal");
+        if (heading.update(20, 20, 84, 10) || heading.update(21, 20, 105, 10)
+                || heading.update(22, 20, 105, 10) || heading.update(23, 20, 106, 4))
+            throw new AssertionError("hint after teleport, idle, same tick or short view");
+        if (!heading.update(23, 19, 112, 5) || heading.aheadX != 23 || heading.aheadZ != 16)
+            throw new AssertionError("view limit or history reset");
+    }
+
     private static void arrivals() {
         var pacer = new ArrivalPacer();
         var order = new StringBuilder();
@@ -241,6 +260,7 @@ public final class TerrainParity {
         if (args.length == 1 && args[0].equals("plans")) {
             lattice();
             decoration();
+            headings();
             arrivals();
             templates();
             memo();

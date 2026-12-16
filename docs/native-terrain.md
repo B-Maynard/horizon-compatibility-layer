@@ -301,17 +301,23 @@ each server, mod update and data-pack change.
 * The parallel pipeline observes player chunk transitions on the server
   thread. On arrival in unloaded terrain it can request the view plus a
   neighbor border (up to 23×23 chunks at FULL status), at most once per
-  level per 300 ticks, to reduce synchronous neighbor reads. This costs
+  level per 300 ticks, to reduce synchronous neighbor reads. A loaded
+  center alone doesn't skip this warmup: spawn selection can load the
+  center before login. Four nearby chunks are also checked without
+  blocking. A warm center and all four probes skip the burst. This costs
   additional work and memory if a player immediately leaves. During this
   period the manager can hold up to four completed player dispatcher
   slots until the next tick. It flushes before movement or changes to view
   distance. This spreads activation work out rather than increasing the
   number of concurrent player requests. `paced` counts held completions.
-* For fast movement, a short-lived loading ticket requests a chunk ahead
-  inside the view and its immediate neighbors. It doesn't force simulation
-  or create persistent tickets. `flightHints` counts requests, not completed
-  chunks. This can help keep the path continuous; it cannot guarantee
-  client delivery at arbitrary flight speeds.
+* For fast movement the server projects up to five recent chunk crossings
+  onto a heading. A diagonal flight often alternates X and Z crossings;
+  treating each one as a turn sent requests off the route. The server
+  requests a 3×3 patch at sendable status ahead, not just a sendable
+  center with FULL neighbors. These loading-only tickets expire after
+  60 ticks, don't force entity simulation and can overlap on successive
+  crossings. `flightHints` counts patches requested, not completed chunks.
+  Extra work on turns is possible. Client delivery is not guaranteed.
 * With Incendium 5.4.12 and its technical load function installed, parallel
   mode prepares overworld chunk (0, 0) before the first game tick. This
   moves the cost of its synchronous startup forceload into server startup;
@@ -366,6 +372,7 @@ scripts/test-terrain TerrainTest --flight --processors 8 --min-cps 50
 scripts/test-terrain TerrainTest --flight-series 3 --processors 8 --min-cps 50
 scripts/test-terrain TerrainTest --track --processors 8
 scripts/test-terrain TerrainTest --track --processors 8 --track-period 8
+scripts/test-terrain TerrainTest --track --processors 8 --track-diagonal --track-period 6
 # Repeat with the installed server's default maximum heap:
 scripts/test-terrain TerrainTest --flight --processors 8 --heap-mib 8192 --min-cps 50
 # To test another 3x over the previous accelerator instead of over stock:
@@ -411,10 +418,37 @@ even when terrain falls behind. Use `--track-period 8` to increase the
 pace to 40 blocks/s at 20 TPS. This changes only the synthetic player's
 movement, not server settings or the throughput test. Each of 48 center
 chunks must be **ready to send** on arrival, and the whole centerline must be FULL on disk.
-This checks admission and send readiness, not actual packet delivery
-or a client's map. The two tests are not interchangeable.
+With `--track-diagonal`, just the origin is loaded before joining. The
+probe starts moving as soon as the central 3×3 is send-ready instead of
+waiting for 15×15. It crosses 80 boundaries (48 X, 32 Z) at the specified
+interval, about 38 blocks/s net at six ticks per crossing and 20 TPS.
+All 80 centers must be send-ready on arrival and all 81 positions FULL on
+disk. Both routes also report `missing_3x3`, the number of unready samples
+across each arrival's nine chunks, including repeated observations. The
+diagonal test requires zero such misses. Both
+wait for a 15×15 area at the end. This checks admission and send readiness,
+not actual packet delivery, client rendering, mod login sync or backups.
 
-#### Current flight measurements (Evolution 2 1.12.0, Linux x86-64)
+#### Diagonal player route (Evolution 2 1.12.0, Linux x86-64)
+
+In a before/after test using the **same 15×15 warmup** as the straight
+route (not the earlier departure in the diagonal test above), seed 420042,
+eight processors visible to Java, 6144 MiB heap and six ticks per crossing:
+
+| Predictor | Late centers / 80 | Missing 3×3 samples / 720 | Longest tick interval |
+| --- | ---: | ---: | ---: |
+| Last crossing only | 10 | 116 | 130 ms |
+| Recent heading + 3×3 | 0 | 0 | 139 ms |
+
+One run each. Neither showed an overload warning during the route. This
+is evidence of improved readiness, not reduced tick time. The comparison
+doesn't reproduce the cost of a player logging into a Windows server.
+
+The new diagonal test with the preloaded origin and 3×3 departure also
+reported zero missing samples and no overload warning, but had a longest
+tick interval of **869 ms**. A visible hitch is still possible.
+
+#### Earlier straight flight measurements (Evolution 2 1.12.0, Linux x86-64)
 
 **Three consecutive fresh launches passed the 50 chunks/s rate gate.**
 Median: **52.23 new FULL chunks/s**. Each run used the same terrain JAR,
