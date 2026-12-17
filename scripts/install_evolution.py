@@ -1,4 +1,4 @@
-"""Install a self-contained Horizon + NeoForge Evolution 2 server on Linux or Windows."""
+"""Install a self-contained Horizon + NeoForge server (default: FTB Evolution 2) on Linux or Windows."""
 import argparse
 import importlib.util
 import os
@@ -14,9 +14,12 @@ import zipfile
 
 from build_supervisor import EXE, WORK, build
 from build_terrain import install_terrain
-from managed_config import server_config, stage_server
+from managed_config import engine_config, server_config, stage_server
+from migrate_server import check_source, migrate, render_settings
 from neo_profile import ROOT, profile
 from pack_files import PACK, verified
+from recover_server import recover
+from server_pack import stage_pack
 
 PINS = profile("26.1.2")
 VERSION = PINS["NEOFORGE"]
@@ -44,7 +47,7 @@ def is_jdk(home):
     return True
 
 
-def installed_jdk():
+def installed_jdk(exclude=None):
     candidates = []
     if os.environ.get("JAVA_HOME"):
         candidates.append(Path(os.environ["JAVA_HOME"]))
@@ -57,7 +60,12 @@ def installed_jdk():
             candidates.extend((programs / vendor).glob("jdk-25*"))
     else:
         candidates.extend(Path("/usr/lib/jvm").glob("*25*"))
-    return next((p.resolve() for p in dict.fromkeys(candidates) if is_jdk(p)), None)
+    for path in dict.fromkeys(candidates):
+        if exclude and path.resolve().is_relative_to(exclude):
+            continue
+        if is_jdk(path):
+            return path.resolve()
+    return None
 
 
 def private_jdk(game):
@@ -127,20 +135,44 @@ def staging_python():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dir", type=Path, default=ROOT / "Evolution2", help="new server directory")
+    parser.add_argument("--dir", type=Path, help="new server directory (required except for a default install)")
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument("--backup", type=Path, metavar="SERVER",
+                         help="make a verified directory backup of a stopped server")
+    sources.add_argument("--revert", type=Path, metavar="SERVER",
+                         help="export a stopped Horizon server with current progress to stock NeoForge")
+    sources.add_argument("--migrate", type=Path, metavar="SERVER",
+                         help=f"copy a stopped online-mode NeoForge {VERSION} server and world into a new --dir")
+    sources.add_argument("--pack", type=Path, metavar="SERVER.zip",
+                         help=f"trusted local server ZIP with mods included (NeoForge {VERSION} only)")
     parser.add_argument("--private-java", action="store_true", help="install a local JDK even if JDK 25 is available")
     parser.add_argument("--eula-file", type=Path, help="existing accepted eula.txt")
     parser.add_argument("--accept-eula", action="store_true", help="I agree to https://www.minecraft.net/en-us/eula")
     parser.add_argument("--native-terrain", action="store_true",
                         help="include experimental terrain library; also install the opt-in start-fast launcher")
     args = parser.parse_args()
-    destination = args.dir.absolute()
+    for action in ("pack", "migrate", "backup", "revert"):
+        if getattr(args, action) and not args.dir:
+            parser.error(f"--{action} requires a new --dir")
+    destination = (args.dir or ROOT / "Evolution2").absolute()
     if destination.exists() or destination.is_symlink():
         sys.exit(f"Refusing to replace {destination}. Run the start script or choose a new --dir.")
+    if args.backup or args.revert:
+        if args.native_terrain or args.private_java or args.eula_file or args.accept_eula:
+            parser.error("backup and revert take only the source and --dir; no installation flags")
+        os.umask(0o077)
+        try:
+            recover(args.backup or args.revert, destination, WORK, PINS, revert=bool(args.revert))
+        except (OSError, ValueError) as exc:
+            sys.exit(f"Could not copy server: {exc}")
+        return
+    if args.migrate:
+        args.migrate = args.migrate.resolve()
+        check_source(args.migrate, destination, WORK, PINS)
     if args.eula_file:
-        settings = [line.strip() for line in args.eula_file.read_text().splitlines()
-                    if line.strip() and not line.lstrip().startswith("#")]
-        if settings != ["eula=true"]:
+        acceptance = [line.strip() for line in args.eula_file.read_text().splitlines()
+                      if line.strip() and not line.lstrip().startswith("#")]
+        if acceptance != ["eula=true"]:
             sys.exit("Expected an accepted eula.txt containing eula=true")
     elif not args.accept_eula and not (sys.stdin.isatty() and input(
             "Do you accept https://www.minecraft.net/en-us/eula ? Type yes to proceed: ").strip().lower() == "yes"):
@@ -149,12 +181,20 @@ def main():
         sys.exit("Install Python 3.12 or newer for safe JDK extraction.")
     os.umask(0o077)
     WORK.mkdir(exist_ok=True)
-    home = None if args.private_java else installed_jdk()
-    supervisor = build()
     # Stage on the destination volume so publishing the installation is one
     # rename, even for a server on a different Windows drive.
-    game = stage_server(staging_python(), destination.parent)
+    if args.migrate:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        game = Path(tempfile.mkdtemp(prefix="migration-", dir=destination.parent))
+    elif args.pack:
+        game = stage_pack(args.pack, destination.parent, PINS)
+    else:
+        game = stage_server(staging_python(), destination.parent)
     try:
+        home = None if args.private_java else installed_jdk(exclude=args.migrate)
+        supervisor = build()
+        if args.migrate:
+            settings = migrate(args.migrate, game, supervisor)
         if not home:
             home = private_jdk(game)
         java = home / "bin" / ("java" + EXE)
@@ -163,7 +203,11 @@ def main():
         print(f"Using Java {JAVA}: {destination / java}", flush=True)
         install_loader(game, home, args.native_terrain)
         (game / ".gitignore").write_text("*\n", encoding="ascii")
-        (game / "server.toml").write_text(server_config(java.as_posix()), encoding="utf-8")
+        if args.migrate:
+            config = render_settings(settings) + engine_config(java.as_posix())
+        else:
+            config = server_config(java.as_posix(), external=bool(args.pack))
+        (game / "server.toml").write_text(config, encoding="utf-8")
         (game / "eula.txt").write_text("eula=true\n", encoding="ascii")
         shutil.copy(supervisor, game / supervisor.name)
         start = "start.bat" if EXE else "start.sh"
@@ -178,7 +222,14 @@ def main():
     finally:
         if game.exists():
             shutil.rmtree(game)
-    print(f"Installed {PACK['pack']} {PACK['version']}. Review {destination / 'server.toml'}")
+    if args.migrate:
+        print(f"Migrated a copy of {args.migrate}. Original left in place.")
+        print(f"World: {settings['world']['name']}. Local test: 127.0.0.1:{settings['server']['port']}.")
+        print("Whitelist enforced. Check the world and player data before opening to others.")
+    else:
+        label = args.pack.name if args.pack else f"{PACK['pack']} {PACK['version']}"
+        print(f"Installed {label}.")
+    print("Review", destination / "server.toml")
     print("Start with", destination / start)
     if args.native_terrain:
         print("Experimental terrain + parallel pipeline (test worlds only):", destination / fast)

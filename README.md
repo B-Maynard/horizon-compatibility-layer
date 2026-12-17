@@ -17,7 +17,42 @@ for results and limitations.
 
 **Compatibility:** See the [Evolution 2 test results](docs/compatibility.md)
 for the stock → fast → stock save test, full client join, and per-mod coverage.
-Loading a JAR isn't a test of every feature it adds.
+Loading a JAR isn't a test of every feature it adds. For a second pack
+using the same loader build, see the [ATM11 test results and setup](docs/atm11.md).
+
+### Already playing on an Evolution 2 server?
+
+**Stop the server and make a full backup first.** To migrate a stock
+online-mode server on Minecraft 26.1.2 / NeoForge 26.1.2.130, point
+`--migrate` at its **server root**, not the world folder. Use a new
+destination outside that directory.
+
+```sh
+# Linux: stop the old server first, then run from the Horizon checkout.
+./install.sh --backup /srv/evolution2 --dir /mnt/backups/evolution2-before
+./install.sh --migrate /srv/evolution2 --dir /srv/horizon-evo
+/srv/horizon-evo/start.sh
+```
+
+```powershell
+.\install.bat --migrate "D:\Servers\Evolution2" --dir "D:\Servers\HorizonEvo"
+& "D:\Servers\HorizonEvo\start.bat"
+```
+
+The installer copies the save and existing pack files instead of downloading
+a replacement modpack. Test locally first; the original stays in place.
+
+**Want stock Java back with your latest progress?** Stop Horizon completely,
+then export a separate NeoForge server. This is different from going back
+to the pre-migration backup.
+
+```sh
+./install.sh --revert /srv/horizon-evo --dir /srv/evolution2-return
+/srv/evolution2-return/run.sh
+```
+
+See [migration checks](docs/managed-server.md#migrate-an-existing-server)
+and [backup and rollback](docs/managed-server.md#backup-and-rollback).
 
 ### Automated setup (Linux and Windows)
 
@@ -48,6 +83,22 @@ before starting. Type `stop` in the console to save and shut down.
 **Existing Linux installation in `.work/evolution-server`?** Keep using
 `scripts/evolution run`. The automated installer creates a separate world;
 it does not migrate or replace the old one.
+
+### Use another NeoForge server pack
+
+Supply a **trusted local server ZIP** containing the actual mods, not a
+CurseForge client export. Currently limited to Minecraft **26.1.2** /
+NeoForge **26.1.2.130**. For example, with [All the Mods 11 0.17.0-beta](docs/atm11.md#install-atm11):
+
+```powershell
+.\install.bat --pack "$HOME\Downloads\ServerFiles-0.17.0-beta.zip" --native-terrain --dir ATM11
+.\ATM11\start-fast.bat
+```
+
+Linux uses `./install.sh` with the same options and `./ATM11/start-fast.sh`.
+Use a **new** directory and start from that installation, not the repository's
+Evolution 2 shortcut. See [what gets imported](docs/managed-server.md#local-server-zips).
+Without `--pack`, the installer still downloads Evolution 2.
 
 ## Experimental Rust simulation with JNI
 

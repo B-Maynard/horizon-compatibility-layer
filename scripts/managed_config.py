@@ -26,17 +26,16 @@ def stage_server(python=sys.executable, parent=WORK):
     return source
 
 
-def server_config(program, resources=None):
-    extra = f"resources = {json.dumps(str(resources))}\n" if resources else ""
+def server_config(program, resources=None, *, external=False):
     return f'''[server]
-motd = "FTB Evolution 2 • Horizon"
+motd = "{'NeoForge' if external else 'FTB Evolution 2'} • Horizon"
 bind = "127.0.0.1"
 port = 25565
 online_mode = true
 whitelist = true
 enforce_whitelist = true
-view_distance = 10
-simulation_distance = 10
+view_distance = {8 if external else 10}
+simulation_distance = {5 if external else 10}
 max_players = 20
 
 [world]
@@ -49,7 +48,12 @@ max-tick-time = 180000
 sync-chunk-writes = false
 spawn-protection = 0
 
-[engine]
+''' + engine_config(program, resources)
+
+
+def engine_config(program, resources=None):
+    extra = f"resources = {json.dumps(str(resources))}\n" if resources else ""
+    return f'''[engine]
 path = {json.dumps(program)}
 {extra}restart_on_crash = false
 

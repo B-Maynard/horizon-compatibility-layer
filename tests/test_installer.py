@@ -160,3 +160,130 @@ class FastLauncherTests(unittest.TestCase):
             result = subprocess.run([fast], text=True, capture_output=True, check=True,
                                     env=dict(env, HORIZON_TERRAIN_JVM="off"))
             self.assertIn("launcher=on/on/on/off", result.stdout)
+
+
+class ServerPackTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="server pack ")
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.pack = self.folder / "Server Files.zip"
+        self.destination = self.folder / "new" / "server"
+
+    def write_pack(self, entries):
+        with zipfile.ZipFile(self.pack, "w") as archive:
+            for name, value in entries.items():
+                archive.writestr(name, value)
+
+    def stage(self):
+        return installer.stage_pack(self.pack, self.destination.parent, installer.PINS)
+
+    def test_wrapped_server_zip_installs_without_ftb_content_or_tools(self):
+        content = {"mods/Other.jar": b"\x00\x81original", "config/a.cfg": b"test",
+                   "kubegroovy/server_scripts/a.groovy": b"// test", "local/data": b"yes",
+                   "defaultconfigs/foo.toml": b"", "server-icon.png": b"icon"}
+        ignored = {"startserver.bat": '@set "NEOFORGE_VERSION=26.1.2.130"\necho Minecraft 1.21 requires Java',
+                   "runtime/bin/java": "not java", "libraries/fake.jar": "", "user_jvm_args.txt": "",
+                   "eula.txt": "eula=false", "ops.json": "[]", "world/level.dat": "save",
+                   "server.toml": "bogus", ".horizon/data": "", "server.properties": "online-mode=false"}
+        self.write_pack({"Wrapped Server/" + k: v for k, v in (content | ignored).items()})
+        before = self.pack.read_bytes()
+        supervisor = self.folder / ("horizon-server" + installer.EXE)
+        supervisor.touch()
+        args = ["installer", "--pack", str(self.pack), "--dir", str(self.destination),
+                "--accept-eula", "--native-terrain"]
+        with patch.object(sys, "argv", args), patch.object(installer, "WORK", self.folder), \
+                patch.object(os, "umask"), patch.object(installer, "staging_python") as staging, \
+                patch.object(installer, "stage_server") as ftb, patch.object(installer, "install_loader") as loader, \
+                patch.object(installer, "installed_jdk", return_value=self.folder), \
+                patch.object(installer, "build", return_value=supervisor):
+            installer.main()
+        staging.assert_not_called()
+        ftb.assert_not_called()
+        loader.assert_called_once()
+        self.assertEqual(loader.call_args.args[1:], (self.folder, True))
+        self.assertEqual(self.pack.read_bytes(), before)
+        for name, data in content.items():
+            self.assertEqual((self.destination / name).read_bytes(), data)
+        for name in ignored.keys() - {"eula.txt", "server.toml"}:
+            self.assertFalse((self.destination / name).exists(), name)
+        self.assertEqual((self.destination / "eula.txt").read_text(), "eula=true\n")
+        config = tomllib.loads((self.destination / "server.toml").read_text(encoding="utf-8"))["server"]
+        self.assertNotIn("Evolution", config["motd"])
+        self.assertTrue(config["online_mode"] and config["whitelist"] and config["enforce_whitelist"])
+        self.assertEqual((config["bind"], config["view_distance"], config["simulation_distance"]),
+                         ("127.0.0.1", 8, 5))
+        self.assertTrue((self.destination / ("start-fast.bat" if installer.EXE else "start-fast.sh")).is_file())
+
+    def test_default_install_stages_evolution_instead(self):
+        with patch.object(sys, "argv", ["installer", "--accept-eula"]), \
+                patch.object(installer, "ROOT", self.folder), patch.object(installer, "WORK", self.folder), \
+                patch.object(os, "umask"), patch.object(installer, "staging_python", return_value="python"), \
+                patch.object(installer, "stage_server", side_effect=SystemExit("staging")) as ftb, \
+                patch.object(installer, "stage_pack") as external:
+            with self.assertRaisesRegex(SystemExit, "staging"):
+                installer.main()
+        ftb.assert_called_once_with("python", self.folder)
+        external.assert_not_called()
+        config = tomllib.loads(installer.server_config("java"))["server"]
+        self.assertIn("Evolution 2", config["motd"])
+        self.assertEqual((config["view_distance"], config["simulation_distance"]), (10, 10))
+
+    def test_requires_explicit_destination_and_separate_eula(self):
+        self.write_pack({"mods/test.jar": "test", "eula.txt": "eula=true",
+                         "startserver.sh": "NEOFORGE_VERSION=26.1.2.130"})
+        for args, message in [([], "requires a new --dir"),
+                              (["--dir", self.destination], "EULA acceptance required")]:
+            result = subprocess.run([sys.executable, ROOT / "scripts/install_evolution.py", "--pack", self.pack, *args],
+                                    stdin=subprocess.DEVNULL, text=True, capture_output=True)
+            self.assertIn(message, result.stderr)
+            self.assertFalse(self.destination.parent.exists())
+
+    def test_accepts_pinned_loader_from_server_metadata(self):
+        jar = b"pinned"
+        pins = dict(installer.PINS, NEOFORGE_INSTALLER_SHA256=hashlib.sha256(jar).hexdigest())
+        for metadata in [{"neoforge-26.1.2.130-installer.jar": jar},
+                         {"libraries/net/neoforged/neoforge/26.1.2.130/unix_args.txt": "ignored"},
+                         {"run.bat": r"java @libraries\net\neoforged\neoforge\26.1.2.130\win_args.txt"},
+                         {"manifest.json": '{"minecraft":{"version":"26.1.2","modLoaders":[{"id":"neoforge-26.1.2.130"}]}}'}]:
+            with self.subTest(metadata=metadata):
+                self.write_pack({"mods/pack.jar": "test", **metadata})
+                game = installer.stage_pack(self.pack, self.folder, pins)
+                self.assertEqual(list(game.iterdir()), [game / "mods"])
+
+    def test_rejects_missing_conflicting_or_unsupported_versions_before_staging(self):
+        valid = {"startserver.sh": "NEOFORGE_VERSION=26.1.2.130"}
+        for metadata in [{}, {"neoforge-26.1.2.131-installer.jar": "other"},
+                         {"neoforge-26.1.2.130-installer.jar": "corrupt"},
+                         {**valid, "libraries/net/neoforged/neoforge/26.1.2.129/win_args.txt": "ignored"},
+                         {**valid, "variables.txt": "MINECRAFT_VERSION=26.2"},
+                         {**valid, "startserver.bat": "set NEOFORGE_VERSION=26.1.2.129"},
+                         {**valid, "manifest.json": '{"minecraft":{"version":"26.1.2","modLoaders":[{"id":"forge-1"}]}}'}]:
+            with self.subTest(metadata=metadata):
+                self.write_pack({"mods/pack.jar": "test", **metadata})
+                with self.assertRaisesRegex(SystemExit, "Cannot install"):
+                    self.stage()
+                self.assertFalse(self.destination.parent.exists())
+        self.write_pack({"manifest.json": "{}", "overrides/mods/one.jar": "only an override"})
+        with self.assertRaisesRegex(SystemExit, "server ZIP containing mods"):
+            self.stage()
+
+    def test_refuses_unsafe_paths_and_horizon_collisions(self):
+        link = zipfile.ZipInfo("mods/link")
+        link.external_attr = 0o120777 << 16
+        for entry in ["../escape", "/absolute", "mods/../../bad", r"mods\..\bad", "C:/bad",
+                      "mods/foo:bar", "mods/CON.txt", "mods/.. /bad", "mods/MOD.JAR",
+                      "mods/mod.jar/file", "mods/horizon-managed.jar", "mods/HORIZON-TERRAIN.jar", link]:
+            with self.subTest(entry=entry):
+                self.write_pack({"mods/mod.jar": "test", "variables.txt": "NEOFORGE_VERSION=26.1.2.130",
+                                 entry: "malformed"})
+                with self.assertRaises(SystemExit):
+                    self.stage()
+                self.assertFalse(self.destination.parent.exists())
+
+    def test_corrupt_data_leaves_no_partial_install(self):
+        self.write_pack({"mods/mod.jar": "unique original", "run.sh": "NEOFORGE_VERSION=26.1.2.130"})
+        self.pack.write_bytes(self.pack.read_bytes().replace(b"unique original", b"unique mutation"))
+        with self.assertRaisesRegex(SystemExit, "CRC"):
+            self.stage()
+        self.assertEqual(list(self.destination.parent.iterdir()), [])

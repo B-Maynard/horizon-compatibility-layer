@@ -87,6 +87,157 @@ under `[engine].path`. The local path is relative to the server folder.
 The installer doesn't change the system Java, PATH or registry. Keep a
 selected system JDK installed or update that setting if you move it.
 
+### Migrate an existing server
+
+Use `--migrate` for a **stock, already played** dedicated server. This is a
+copy, not a conversion, upgrade or in-place patch. The source must be a
+trusted, self-contained, online-mode Minecraft 26.1.2 installation with one
+NeoForge build (26.1.2.130) in `libraries/net/neoforged/neoforge/`. The
+installer checks the loader argument files, not the modpack release number.
+It refuses offline mode rather than changing player identities. Do not
+switch an offline server to online mode just to pass this check.
+
+1. Schedule downtime. Run `save-all flush` and `stop` on the old server,
+   wait for Java to exit and disable automatic restarts. Make an independent
+   full backup. Keep the server stopped while copying. Use a local drive
+   with space for the save, pack and fresh runtime/libraries.
+2. Keep the checkout and new directory **outside** the old server. From
+   the repo root, use the folder containing `server.properties`, `mods/`,
+   `libraries/` and the world as the source. For example:
+
+   ```powershell
+   .\install.bat --migrate "D:\Servers\Evolution2" --dir "D:\Servers\HorizonEvo"
+   ```
+
+   ```sh
+   ./install.sh --migrate /srv/evolution2 --dir /srv/horizon-evo
+   ```
+
+   Accept the EULA only if you agree. The command doesn't start the server.
+   It copies the folder named by `level-name` (default `world`), including
+   dimensions, player data, inventories, advancements, server configs,
+   FTB teams, claims and quest progress. It checks `level.dat`, tries the
+   existing Minecraft session lock, skips `session.lock`, verifies copied
+   file hashes and checks for changes during the copy. These checks are
+   **not** a substitute for shutting down. The destination must not exist.
+3. Review the printed world name, skipped items and `server.toml` in the new
+   directory. The installer copies the [pack data directories](#local-server-zips)
+   directly from your server, plus `data`, `easy_npc`, `iska_lib`,
+   `codeofconduct`, player caches, ops, bans and whitelist. It does not
+   modify pack JARs. Backups, logs, other worlds, startup scripts, JVM flags,
+   bundled tools and unknown top-level files are not carried over. Check
+   for custom mod storage outside these paths and set up backups separately.
+   Linked files in copied data are not supported.
+4. Horizon imports game settings from `server.properties` (including port,
+   seed and difficulty) into `server.toml`. It starts **localhost only**
+   with the whitelist enforced, even if the original was public. RCON,
+   query, management, transfers and the old server's control secrets are
+   not imported. Horizon regenerates both properties files at startup.
+   Compare custom overrides from `default-server.properties` manually.
+5. Start **the copy** with `& "D:\Servers\HorizonEvo\start.bat"` or
+   `/srv/horizon-evo/start.sh`. Confirm the log names the expected world.
+   Use `whitelist add YourMinecraftName`, join locally on the printed port
+   with your existing client and account, and check your base, inventory,
+   machines, dimensions, quests and claims. Stop and restart to verify
+   persistence before [reopening access](#run-and-invite-players).
+
+For the first migration, omit `--native-terrain`. Test accelerated
+generation only on a separate disposable copy; it can change new terrain.
+
+### Backup and rollback
+
+**Stop first.** Run `save-all flush` and `stop`, wait for the JVM and
+supervisor to exit and disable service restarts. Run these commands from
+the checkout as the server owner. Each destination must be new and outside
+the source. Nothing is started automatically. Neither command installs
+mods, downloads a replacement pack or needs to rebuild Horizon.
+
+**Save a point-in-time backup.** For example, before migration, and again
+after playing on Horizon, use separate destinations on a backup volume:
+
+```sh
+./install.sh --backup /srv/evolution2 --dir /mnt/backups/evolution2-before
+./install.sh --backup /srv/horizon-evo --dir /mnt/backups/horizon-before-revert
+```
+
+The backup is a private, uncompressed directory copy, **not** a world-only
+ZIP. It includes the server's mods, worlds, launchers, configuration, logs,
+credentials and any existing backup archives. Allow enough free space and
+restrict access. Session and supervisor lock files are omitted. Symlinks
+are rejected except for internal JDK license links, copied as files. The
+installer compares SHA-256 hashes and checks for changes while copying,
+but can't protect against every concurrent writer. Keep the server stopped.
+
+**Roll back to the old point in time:** Start the untouched original if
+it is still available. Alternatively, copy the saved directory into a
+fresh working folder and run its original launcher there, for example:
+
+```sh
+./install.sh --backup /mnt/backups/evolution2-before --dir /srv/evolution2-restored
+```
+
+Check any absolute paths in launchers, service units, Java settings and
+mod configs before starting. A backup retains the original network settings.
+Keep the backup itself offline. This option does **not** include play
+after the backup.
+
+**Go back to stock NeoForge with the latest progress:** use `--revert`
+on the stopped, previously launched Horizon installation or its backup:
+
+```sh
+./install.sh --revert /srv/horizon-evo --dir /srv/evolution2-return
+/srv/evolution2-return/run.sh
+```
+
+The export copies the active world, pack mods, the same server data paths
+as migration, libraries, EULA and any local runtime. It leaves out Horizon's
+adapter, terrain add-on, native library, supervisor and control state.
+Review the skipped top-level files for custom mod data. Both properties
+files use the last generated `server.properties`, not pending `server.toml`
+edits. The world name must match. The new server starts localhost-only
+with whitelist enforcement. Review the properties and `user_jvm_args.txt`
+(default maximum heap 8 GiB) before going live. `run.sh` runs Java directly
+using the copied runtime, then `JAVA_HOME` or `java` on PATH (Java 25).
+On Windows use `.\install.bat` with the same options and start `run.bat`.
+
+Check inventory, claims, quests, dimensions and machines before redirecting
+players or a systemd unit. Do not run both copies as live servers. Export
+doesn't undo already-generated chunks, merge divergent saves or remove the
+source. For a remote Linux test with the default port, you can keep the
+server bound to loopback and use `ssh -L 25566:127.0.0.1:25565 user@host`
+from your client machine, then join `127.0.0.1:25566`.
+
+### Local server ZIPs
+
+Instead of downloading Evolution 2, pass `--pack "path/to/server.zip" --dir NewServer`
+to `install.bat` or `install.sh`. Use a **new directory** and the start
+scripts inside it. The usual EULA, `--private-java` and optional
+`--native-terrain` flags apply. See the [ATM11 example](atm11.md#install-atm11).
+
+* Supply a **trusted, complete server distribution** with `mods/*.jar`
+  at the root or inside one enclosing folder. Horizon does not resolve
+  CurseForge file IDs, download omitted mods, or run the pack's setup scripts.
+  The ZIP and mod contents are **not** authenticated by Horizon. Only use
+  sources you trust: mods and scripting frameworks execute code at launch.
+* The loader must be **NeoForge 26.1.2.130** (Minecraft **26.1.2**).
+  The installer checks a bundled `neoforge-VERSION-installer.jar` against
+  the pinned hash, or reads the loader from `manifest.json`, a
+  `NEOFORGE_VERSION` assignment in `variables.txt` or a start/run script,
+  or a literal NeoForge launch argument path. Missing or conflicting pins
+  fail installation. Horizon uses its own verified loader, never the ZIP's.
+  Matching the version is not a guarantee that every mod works.
+* The installer copies `mods`, `config`, `defaultconfigs`, `configureddefaults`,
+  `local`, `kubejs`, `kubegroovy`, `scripts`, `datapacks`, `global_packs`,
+  `resourcepacks`, `patchouli_books` and `server-icon.png` unchanged. It
+  lists skipped top-level items. Check that list before starting: packs
+  requiring other files or custom bootstrap logic may not work. Links,
+  unsafe paths, more than 100,000 entries or over 8 GiB uncompressed
+  are rejected.
+* This is not a world migration. Existing saves, operators, server properties,
+  JVM arguments and bundled runtimes aren't imported. External packs start
+  with a generic MOTD, view/simulation distances 8/5, online mode, localhost
+  binding and enforced whitelist. Review `NewServer/server.toml` before launch.
+
 ## Run and invite players
 
 1. Review `server.toml` inside the server directory. The default bind is
