@@ -165,6 +165,20 @@ accepts-transfers = true
                      "libhorizon_terrain.so", "start.sh", "eula.txt", ".horizon/lock", ".horizon/token"):
             (self.source / name).write_text("test")
 
+    def test_backup_refuses_nested_git_destinations_before_copying(self):
+        for kind in ("checkout", "worktree"):
+            repo = self.root / kind
+            repo.mkdir()
+            marker = repo / ".git"
+            if kind == "checkout":
+                marker.mkdir()
+            else:
+                marker.write_text("gitdir: ../repo")
+            result = self.recover("--backup", dest=repo / "private" / "backup")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("outside a Git checkout", result.stderr)
+            self.assertFalse((repo / "private").exists())
+
     def test_full_backup_restores_stock_files_and_permissions(self):
         script = self.source / "launch-server.sh"
         script.write_text("#!/bin/sh\nexit 1\n")
@@ -200,6 +214,7 @@ accepts-transfers = true
             self.assertEqual(copied[name], before[name])
         self.assertFalse(any("horizon" in name or name in {"start.sh", "server.toml"} for name in copied))
         self.assertNotIn("world/level.dat", copied)
+        self.assertEqual(copied[".gitignore"], b"*\n")
         settings = copied["server.properties"]
         self.assertEqual(settings, copied["default-server.properties"])
         for key in (b"server-ip=127.0.0.1", b"white-list=true", b"server-port=25585", b"level-name=Our World"):
@@ -215,6 +230,19 @@ accepts-transfers = true
                                  check=True, text=True, capture_output=True)
             self.assertEqual(Path(run.stdout.splitlines()[0]).resolve(), self.dest)
             self.assertIn("@libraries/net/neoforged/neoforge/26.1.2.130/unix_args.txt nogui", run.stdout)
+
+    def test_revert_rejects_ambiguous_properties(self):
+        self.make_managed()
+        props = self.source / "server.properties"
+        original = props.read_text()
+        for extra in ("online-mode=false", "level-name:world", " motd=space",
+                      r"rcon\u002epassword=test", "motd=continued\\\nnext=value"):
+            with self.subTest(extra=extra):
+                props.write_text(original + extra + "\n")
+                result = self.recover("--revert")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("generated server.properties", result.stderr)
+                self.assertFalse(self.dest.exists())
 
     def test_revert_fails_closed_without_managed_save(self):
         self.assertNotEqual(self.recover("--revert").returncode, 0)

@@ -5,3 +5,25 @@ hs_err_pid*.log
 __pycache__/
 /Evolution2/
 /native/target/
+
+# Local server data and interrupted installer staging directories.
+.horizon/
+migration-????????/
+recovery-????????/
+pack-????????/
+evolution-????????/
+server.properties
+default-server.properties
+server.toml
+ops.json
+whitelist.json
+usercache.json
+usernamecache.json
+banned-ips.json
+banned-players.json
+*.mca
+*.dat
+*.jar
+*.log
+.env
+.env.local

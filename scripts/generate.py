@@ -156,16 +156,18 @@ public final class Bindings {
     return {"src/bindings.rs": rust, "java/bridge/Bindings.java": java}
 
 
+def find_api(upstream):
+    paths = list((upstream / "target").glob("debug/build/horizon-mod-vocab-*/out/mod_api_generated.rs"))
+    require(len(paths) == 1, "build Horizon first or select one generated vocabulary with --api")
+    return paths[0]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--api", type=Path, help="Horizon mod_api_generated.rs from the vocab build")
     args = parser.parse_args()
-    api = args.api
-    if not api:
-        paths = list((UPSTREAM / "target").glob("debug/build/horizon-mod-vocab/*/out/mod_api_generated.rs"))
-        require(len(paths) == 1, "build Horizon first or select one generated vocabulary with --api")
-        api = paths[0]
+    api = args.api or find_api(UPSTREAM)
     rows = json.loads((ROOT / "bindings/blocks.json").read_text())
     for path, text in generate(rows, api.read_text()).items():
         if args.check:

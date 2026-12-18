@@ -160,7 +160,7 @@ The client also needs the original Shimmersteel trim material before the first w
 
 ### Full server pack
 
-On Linux, use JDK 25, Python 3 with `requests`, Bubblewrap and enabled unprivileged user namespaces. Prepare the pinned runtime, resources and test EULA first. These commands download or reuse release files in the ignored local cache. Each launch copies its own server tree, mounts the JDK and NeoForge libraries read-only and uses a private network namespace. Keep the test outputs local. The full pack takes several minutes to start and needs substantially more memory than the three-mod tests.
+On Linux, use JDK 25, Python 3.11+, curl or wget, Bubblewrap and enabled unprivileged user namespaces. Prepare the pinned runtime, resources and test EULA first. These commands download or reuse release files in the ignored local cache. Each launch copies its own server tree, mounts the JDK and NeoForge libraries read-only and uses a private network namespace. Keep the test outputs local. The full pack takes several minutes to start and needs substantially more memory than the three-mod tests.
 
 ```sh
 export JAVA_HOME="$PWD/.work/jdk25"

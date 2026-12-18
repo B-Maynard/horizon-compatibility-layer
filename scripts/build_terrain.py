@@ -43,4 +43,5 @@ def install_terrain(game, home, cp):
                         "-cp", cp, "-d", out, *sorted(source.glob("*.java"))], cwd=game, check=True)
         subprocess.run([home / "bin" / ("jar" + EXE), "--create", "--file", game / "mods/horizon-terrain.jar",
                         "-C", out, "horizon", "-C", source, "META-INF",
-                        "-C", source, "horizonterrain.mixins.json"], cwd=game, check=True)
+                        "-C", source, "horizonterrain.mixins.json",
+                        "-C", ROOT, "LICENSE", "-C", ROOT, "LICENSES/GPL-3.0.txt"], cwd=game, check=True)

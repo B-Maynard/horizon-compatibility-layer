@@ -1,5 +1,6 @@
 import hashlib
 import os
+import runpy
 import shutil
 import tarfile
 from pathlib import Path
@@ -14,6 +15,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
     import install_evolution as installer
+    import pack_files
     import portable_tools
 
 
@@ -193,12 +195,11 @@ class ServerPackTests(unittest.TestCase):
         args = ["installer", "--pack", str(self.pack), "--dir", str(self.destination),
                 "--accept-eula", "--native-terrain"]
         with patch.object(sys, "argv", args), patch.object(installer, "WORK", self.folder), \
-                patch.object(os, "umask"), patch.object(installer, "staging_python") as staging, \
+                patch.object(os, "umask"), \
                 patch.object(installer, "stage_server") as ftb, patch.object(installer, "install_loader") as loader, \
                 patch.object(installer, "installed_jdk", return_value=self.folder), \
                 patch.object(installer, "build", return_value=supervisor):
             installer.main()
-        staging.assert_not_called()
         ftb.assert_not_called()
         loader.assert_called_once()
         self.assertEqual(loader.call_args.args[1:], (self.folder, True))
@@ -215,15 +216,28 @@ class ServerPackTests(unittest.TestCase):
                          ("127.0.0.1", 8, 5))
         self.assertTrue((self.destination / ("start-fast.bat" if installer.EXE else "start-fast.sh")).is_file())
 
+    def test_overrides_without_requests_verify_before_caching(self):
+        url = "https://cdn.feed-the-beast.com/blob/test"
+        digest = hashlib.sha256(b"expected").hexdigest()
+        entry = {"type": "override", "hashes": {"sha256": digest}, "url": url}
+        (self.folder / "overrides").mkdir()
+        with patch.dict(sys.modules, {"requests": None}), patch.object(pack_files, "WORK", self.folder), \
+                patch.object(pack_files, "download", side_effect=[b"wrong", b"expected"]) as download:
+            fetch = runpy.run_path(str(ROOT / "scripts/stage-pack"))["fetch"]
+            self.assertEqual(fetch(entry).read_bytes(), b"expected")
+            self.assertEqual(fetch(entry).read_bytes(), b"expected")
+            self.assertEqual([call.args[0] for call in download.call_args_list],
+                             [url, url.replace("://cdn.", "://files.")])
+
     def test_default_install_stages_evolution_instead(self):
         with patch.object(sys, "argv", ["installer", "--accept-eula"]), \
                 patch.object(installer, "ROOT", self.folder), patch.object(installer, "WORK", self.folder), \
-                patch.object(os, "umask"), patch.object(installer, "staging_python", return_value="python"), \
+                patch.object(os, "umask"), \
                 patch.object(installer, "stage_server", side_effect=SystemExit("staging")) as ftb, \
                 patch.object(installer, "stage_pack") as external:
             with self.assertRaisesRegex(SystemExit, "staging"):
                 installer.main()
-        ftb.assert_called_once_with("python", self.folder)
+        ftb.assert_called_once_with(parent=self.folder)
         external.assert_not_called()
         config = tomllib.loads(installer.server_config("java"))["server"]
         self.assertIn("Evolution 2", config["motd"])

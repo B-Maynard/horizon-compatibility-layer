@@ -328,7 +328,7 @@ pass. The test observers are excluded.
 From the repository root, use a [native terrain installation](native-terrain.md#try-it-without-touching-your-world)
 with `--private-java`, its accepted EULA, the cached NeoForge libraries and
 the pinned upstream checkout (`scripts/checkout`). The harness needs Python
-3.11+, requests, Bubblewrap, user namespaces and space for several pack
+3.11+, curl or wget, Bubblewrap, user namespaces and space for several pack
 copies. It creates fresh directories under `.work` and does not open the
 template's world.
 

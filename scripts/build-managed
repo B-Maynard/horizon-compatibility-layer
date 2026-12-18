@@ -11,5 +11,6 @@ cp+=":$libs/neoforge/$NEOFORGE/neoforge-$NEOFORGE-universal.jar"
 out=$(mktemp -d .work/managed-XXXXXX)
 trap 'rm -r "$out"' EXIT
 "$JAVA_HOME/bin/javac" -proc:none --release 25 -cp "$cp" -d "$out" java/managed/*.java
-"$JAVA_HOME/bin/jar" --create --file "$out/adapter.jar" -C "$out" horizon -C java/managed META-INF
+"$JAVA_HOME/bin/jar" --create --file "$out/adapter.jar" -C "$out" horizon -C java/managed META-INF \
+    LICENSE LICENSES/GPL-3.0.txt
 mv "$out/adapter.jar" .work/horizon-managed.jar

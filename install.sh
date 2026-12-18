@@ -6,7 +6,7 @@ export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 unset PYTHONHOME PYTHONPATH
 python="$root/.work/python-3.13.18/python/bin/python3"
 if [ ! -x "$python" ]; then
-    if python3 -c 'import sys; import requests; sys.exit(sys.version_info < (3,12))' 2>/dev/null; then
+    if python3 -c 'import sys; sys.exit(sys.version_info < (3,12))' 2>/dev/null; then
         python=python3
     else
         case $(uname -m) in

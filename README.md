@@ -1,31 +1,48 @@
 # Horizon Java compatibility layer
 
+Run an unmodified NeoForge modpack under [Horizon](https://github.com/horizon-rust/horizon)
+without changing what players install. For multiplayer, **NeoForge still runs
+the Java mods, world and tick loop**. Horizon supervises the server. The
+separate experiment that runs a Rust simulation is not a replacement for
+NeoForge.
+
+**Not an official Minecraft product. Not approved by or associated with
+Mojang or Microsoft.** This is an independent project, not an official FTB
+or Horizon release.
+
+## What works and what doesn't
+
+| Feature | What works today | Current limits |
+| --- | --- | --- |
+| [Managed multiplayer](#automated-setup-linux-and-windows) | Install, start, check status and stop a server. Players join with the matching modpack, without Horizon. | The installer targets Minecraft **26.1.2** and NeoForge **26.1.2.130**. Supervision alone does not speed up ticks or terrain generation. |
+| [Other packs](#use-another-neoforge-server-pack) | Import a trusted server ZIP containing the mod JARs. The installer leaves those JARs unchanged. | Not a CurseForge client export or a universal pack installer. Packs that rely on custom launch scripts may need additional setup. |
+| [Existing worlds](#already-playing-on-an-evolution-2-server) | Back up a stopped server, migrate a copy to Horizon, or export current progress back to stock NeoForge. | Migration requires online mode and a matching loader. No live migration, version upgrades or save merging. Check for custom mod data outside the copied paths. |
+| [Native terrain](docs/native-terrain.md) | Optional Rust calculations and parallel Java generation can improve exploration speed. | Experimental and off by default. Generation order and decoration can differ. Use disposable worlds; reverting does not undo generated chunks. |
+| [Rust simulation via JNI](#experimental-rust-simulation-with-jni) | Tests cover selected Java callbacks, block breaking, FTB claims and modded block storage. | Not full-pack gameplay. General player interactions, live modded player ticks and full registry sync are not supported. |
+
+**Tested packs:** [FTB Evolution 2 1.12.0](docs/compatibility.md) is the
+primary target. Tests include a real client join, selected machines and
+recipes, and reopening a save on stock NeoForge after playing on Horizon.
+[All the Mods 11 0.17.0-beta](docs/atm11.md) passed Linux server checks;
+a client join was not tested for that pack. These checks do not cover every
+mod feature.
+
 ## Run FTB Evolution 2 multiplayer
 
-Horizon supervises the server. The compatibility layer connects Horizon to
-NeoForge, which runs the world and the unmodified **FTB Evolution 2 1.12.0**
-mods. Players use the normal modpack, with no Horizon installation.
-
-**Performance:** NeoForge owns the world and tick loop. The supervisor
-alone does not speed up exploration. An [optional terrain experiment](docs/native-terrain.md)
-combines Rust density kernels, Java-side work reuse and an opt-in generation
-pipeline. It is off by default. A fresh `--native-terrain` installation
-includes **`start-fast.bat`** (Windows) or **`start-fast.sh`** (Linux) to
-enable all three settings. Use a disposable test world: generation order
-and decoration can differ. See the [flight benchmark](docs/native-terrain.md#moving-frontier-benchmark)
+For a new server, follow [automated setup](#automated-setup-linux-and-windows).
+To try the [terrain experiment](docs/native-terrain.md), install with
+`--native-terrain` and use `start-fast.bat` (Windows) or `start-fast.sh`
+(Linux) in the new server directory. See the
+[flight benchmark](docs/native-terrain.md#moving-frontier-benchmark)
 for results and limitations.
-
-**Compatibility:** See the [Evolution 2 test results](docs/compatibility.md)
-for the stock → fast → stock save test, full client join, and per-mod coverage.
-Loading a JAR isn't a test of every feature it adds. For a second pack
-using the same loader build, see the [ATM11 test results and setup](docs/atm11.md).
 
 ### Already playing on an Evolution 2 server?
 
 **Stop the server and make a full backup first.** To migrate a stock
 online-mode server on Minecraft 26.1.2 / NeoForge 26.1.2.130, point
 `--migrate` at its **server root**, not the world folder. Use a new
-destination outside that directory.
+destination outside that directory. Keep backups outside Git checkouts;
+they can include credentials, player data and the entire modpack.
 
 ```sh
 # Linux: stop the old server first, then run from the Horizon checkout.
@@ -338,3 +355,15 @@ Horizon’s mod host loads native and Wasm code. Its runtime handles registratio
 and subscriptions within that model. The integration reuses Horizon's vocabulary,
 native dispatch order and cancellation path, with FML owning Java discovery
 and subscriptions. The post-removal event is specific to Horizon.
+
+## License
+
+Original work in this repository is licensed under the **GNU Lesser General
+Public License, version 3 or (at your option) any later version**
+(`LGPL-3.0-or-later`), matching the pinned Horizon project. See the
+[LGPL text](LICENSE) and the [GPL v3 terms it incorporates](LICENSES/GPL-3.0.txt).
+Upstream code, game files and mods retain their own terms. See
+[component origins and licensing](THIRD_PARTY.md).
+
+For development and testing, see [CONTRIBUTING.md](CONTRIBUTING.md).
+For private vulnerability reports, see [SECURITY.md](SECURITY.md).

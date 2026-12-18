@@ -1,7 +1,9 @@
 import json
+from pathlib import Path
+import tempfile
 import unittest
 
-from scripts.generate import ROOT, generate, validate
+from scripts.generate import ROOT, find_api, generate, validate
 
 
 class ContractCheck(unittest.TestCase):
@@ -15,6 +17,21 @@ class ContractCheck(unittest.TestCase):
         /// Whether this action was cancelled.
         pub cancelled: bool,
     }"""
+
+    def test_find_api_requires_one_cargo_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build = root / "target/debug/build"
+            with self.assertRaisesRegex(ValueError, "--api"):
+                find_api(root)
+            for suffix in ("abc", "def"):
+                api = build / f"horizon-mod-vocab-{suffix}/out/mod_api_generated.rs"
+                api.parent.mkdir(parents=True)
+                api.touch()
+                if suffix == "abc":
+                    self.assertEqual(find_api(root), api)
+            with self.assertRaisesRegex(ValueError, "--api"):
+                find_api(root)
 
     def test_valid(self):
         validate(self.row, self.hook, self.native, self.api)

@@ -1,6 +1,5 @@
 """Install a self-contained Horizon + NeoForge server (default: FTB Evolution 2) on Linux or Windows."""
 import argparse
-import importlib.util
 import os
 from pathlib import Path
 import platform
@@ -117,20 +116,10 @@ def install_loader(game, home, native_terrain=False):
         subprocess.run([home / "bin" / ("javac" + EXE), "-proc:none", "--release", str(JAVA),
                         "-cp", cp, "-d", out, source / "HorizonManaged.java"], cwd=game, check=True)
         subprocess.run([home / "bin" / ("jar" + EXE), "--create", "--file", game / "mods/horizon-managed.jar",
-                        "-C", out, "horizon", "-C", source, "META-INF"], cwd=game, check=True)
+                        "-C", out, "horizon", "-C", source, "META-INF",
+                        "-C", ROOT, "LICENSE", "-C", ROOT, "LICENSES/GPL-3.0.txt"], cwd=game, check=True)
     if native_terrain:
         install_terrain(game, home, cp)
-
-
-def staging_python():
-    if importlib.util.find_spec("requests"):
-        return sys.executable
-    env = WORK / "installer-env"
-    python = env / ("Scripts/python.exe" if EXE else "bin/python")
-    if not python.is_file():
-        subprocess.run([sys.executable, "-m", "venv", env], check=True)
-    subprocess.run([python, "-m", "pip", "install", "requests>=2.32,<3"], check=True)
-    return python
 
 
 def main():
@@ -138,7 +127,7 @@ def main():
     parser.add_argument("--dir", type=Path, help="new server directory (required except for a default install)")
     sources = parser.add_mutually_exclusive_group()
     sources.add_argument("--backup", type=Path, metavar="SERVER",
-                         help="make a verified directory backup of a stopped server")
+                         help="back up a stopped server to a new directory outside Git checkouts")
     sources.add_argument("--revert", type=Path, metavar="SERVER",
                          help="export a stopped Horizon server with current progress to stock NeoForge")
     sources.add_argument("--migrate", type=Path, metavar="SERVER",
@@ -189,7 +178,7 @@ def main():
     elif args.pack:
         game = stage_pack(args.pack, destination.parent, PINS)
     else:
-        game = stage_server(staging_python(), destination.parent)
+        game = stage_server(parent=destination.parent)
     try:
         home = None if args.private_java else installed_jdk(exclude=args.migrate)
         supervisor = build()

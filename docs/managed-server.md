@@ -44,6 +44,8 @@ Linux can reuse Rust/Cargo 1.95+ and native build tools; otherwise setup
 fetches Rust and/or Zig. The installer verifies the pinned Horizon source
 archive and applies the bridge patch without Git. It keeps bootstrap tools
 and build caches under `.work/` and doesn't modify your system PATH.
+Pack staging can reuse an existing Python `requests` installation for
+connection pooling, or use curl/wget. It does not install packages with pip.
 The installed server does not need the build tools to start.
 
 ### Install once
@@ -163,7 +165,9 @@ after playing on Horizon, use separate destinations on a backup volume:
 The backup is a private, uncompressed directory copy, **not** a world-only
 ZIP. It includes the server's mods, worlds, launchers, configuration, logs,
 credentials and any existing backup archives. Allow enough free space and
-restrict access. Session and supervisor lock files are omitted. Symlinks
+restrict access. `--backup` refuses destinations inside Git checkouts,
+even for a restore. It preserves files such as the original `.gitignore`
+rather than injecting ignore rules. Session and supervisor lock files are omitted. Symlinks
 are rejected except for internal JDK license links, copied as files. The
 installer compares SHA-256 hashes and checks for changes while copying,
 but can't protect against every concurrent writer. Keep the server stopped.
@@ -194,7 +198,10 @@ as migration, libraries, EULA and any local runtime. It leaves out Horizon's
 adapter, terrain add-on, native library, supervisor and control state.
 Review the skipped top-level files for custom mod data. Both properties
 files use the last generated `server.properties`, not pending `server.toml`
-edits. The world name must match. The new server starts localhost-only
+edits. The world name must match. Only generated, single-line `key=value`
+settings with unique, unescaped keys are accepted. If you hand-edited the
+file, check the settings in `server.toml` and let Horizon regenerate it
+before stopping the server and retrying. The new server starts localhost-only
 with whitelist enforcement. Review the properties and `user_jvm_args.txt`
 (default maximum heap 8 GiB) before going live. `run.sh` runs Java directly
 using the copied runtime, then `JAVA_HOME` or `java` on PATH (Java 25).
@@ -356,7 +363,7 @@ this modded 26.1.2 world.
 
 ## Legacy Linux developer setup
 
-Use a dedicated, unprivileged account, JDK 25, Python 3.11+ with `requests`,
+Use a dedicated, unprivileged account, JDK 25, Python 3.11+,
 Bash, curl and the [Horizon prerequisites](../README.md#prepare-a-new-checkout).
 Use trusted files only. A real server runs **outside** the test sandbox.
 Leave room for pack downloads, the installation, world generation and backups.
@@ -371,7 +378,6 @@ This is for the older JNI test checkout, not the automated installer. Run these 
    ```sh
    export JAVA_HOME=/path/to/jdk-25
    "$JAVA_HOME/bin/javac" -version
-   python3 -c 'import requests'
    scripts/checkout
    HORIZON_MINECRAFT_DIR="$HOME/.minecraft" \
      HORIZON_SERVER_JAR=/path/to/26.3/server.jar scripts/prepare

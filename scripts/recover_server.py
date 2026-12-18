@@ -17,15 +17,27 @@ def stock_properties(game, world):
     # Work from the last settings actually used by NeoForge, not an unlaunched
     # edit of server.toml. Both properties files must select the same save.
     properties = game / "server.properties"
-    lines = properties.read_text(encoding="utf-8").splitlines()
-    names = [line.removeprefix("level-name=") for line in lines if line.startswith("level-name=")]
-    if len(names) != 1 or re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), names[0]) != world:
+    # Accept the generated key=value format only. Java also supports escaped
+    # keys, alternate separators and continuations; a simple prefix filter
+    # would silently pass those through and could select the wrong save.
+    settings = {}
+    for line in properties.read_text(encoding="utf-8").split("\n"):
+        if not line.strip() or line.startswith(("#", "!")):
+            continue
+        key, sep, value = line.partition("=")
+        if (not sep or not re.fullmatch(r"[a-zA-Z0-9_.-]+", key) or key in settings
+                or (len(value) - len(value.rstrip("\\"))) % 2):
+            raise SystemExit("Expected generated server.properties with unique, single-line key=value settings.")
+        settings[key] = value
+    name = settings.get("level-name", "")
+    if re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), name) != world:
         raise SystemExit("level-name doesn't match server.toml. Verify the active world before reverting.")
-    if "online-mode=true" not in lines:
+    if settings.get("online-mode") != "true":
         raise SystemExit("Expected an online-mode Horizon server.")
-    excluded = ("horizon-", "management-server-", "rcon.", "query.", "enable-rcon=", "enable-query=",
-                "accepts-transfers=", "server-ip=", "white-list=", "enforce-whitelist=")
-    kept = [line for line in lines if not line.startswith(excluded)]
+    excluded = {"enable-rcon", "enable-query", "enable-jmx-monitoring", "accepts-transfers",
+                "server-ip", "white-list", "enforce-whitelist"}
+    kept = [f"{key}={value}" for key, value in settings.items()
+            if key not in excluded and not key.startswith(("horizon-", "management-server-", "rcon.", "query."))]
     kept += ["server-ip=127.0.0.1", "white-list=true", "enforce-whitelist=true"]
     text = "\n".join(kept) + "\n"
     for name in ("server.properties", "default-server.properties"):
@@ -116,6 +128,10 @@ def backup(source, game):
 def recover(source, destination, work, pins, *, revert):
     source = source.resolve()
     check_location(source, destination, work)
+    # A full backup must preserve even the source's own ignore rules. Don't
+    # publish it inside a checkout where Git could stage secrets or saves.
+    if not revert and any((parent / ".git").exists() for parent in destination.resolve().parents):
+        raise SystemExit("Choose a backup --dir outside a Git checkout. Backups can contain credentials.")
     check_path(source / ".horizon")
     destination.parent.mkdir(exist_ok=True, parents=True)
     print(f"Copying and verifying {source}. Keep the server stopped.", flush=True)
@@ -124,6 +140,7 @@ def recover(source, destination, work, pins, *, revert):
         game.mkdir()
         with stopped_world(source / ".horizon", supervisor=True):
             if revert:
+                (game / ".gitignore").write_bytes(b"*\n")
                 launcher = export_stock(source, game, pins)
             else:
                 backup(source, game)

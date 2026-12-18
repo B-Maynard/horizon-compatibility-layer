@@ -10,10 +10,10 @@ from neo_profile import ROOT
 WORK = ROOT / ".work"
 
 
-def stage_server(python=sys.executable, parent=WORK):
+def stage_server(parent=WORK):
     parent = parent.resolve()
     line = ""
-    with subprocess.Popen([python, ROOT / "scripts/stage-pack", "--stage-parent", parent],
+    with subprocess.Popen([sys.executable, ROOT / "scripts/stage-pack", "--stage-parent", parent],
                           stdout=subprocess.PIPE,
                           text=True, encoding="utf-8", env=dict(os.environ, PYTHONUTF8="1")) as stage:
         for line in stage.stdout:

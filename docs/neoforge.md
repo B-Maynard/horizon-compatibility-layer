@@ -18,8 +18,9 @@ python3 scripts/smoke.py --embedded --load
 
 `--compare` launches stock NeoForge first. It then launches the patched Horizon dedicated engine. Each runs on a fresh flat world with the same seed and a private loopback port. For 26.1.2 the Horizon test also sets `horizon-accept-older-clients=true`. Each receives a copy of the same mod file, and the command checks both copies against the original bytes. Use `--neoforge` or `--embedded` to run a single side. The server logs, installed copies and saved worlds stay in the printed directory under `.work`.
 
-The measured JAR SHA-256 with the pinned JDK is
+The original OreGuard measurement, before the manifest license changed, used SHA-256
 `d2a99788990f14fafd19a01b6a205ab3120f14bfff7b40c19cd5d7b9403c2a14`.
+Use the digest printed by `scripts/neoforge` for a fresh build.
 Both servers logged one protected break and one allowed break at Y = −60. The protocol client checked acknowledgements, drops, XP, pickaxe damage and the ore state in the chunk sent after reconnect. See the [results](../README.md).
 
 ## What the adapter runs
